@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "8080"))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-STATIC_DIR = os.path.join(BASE_DIR, "static") if os.path.isdir(os.path.join(BASE_DIR, "static")) else BASE_DIR
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 FFMPEG_BIN = shutil.which("ffmpeg")
 
 
@@ -65,7 +65,9 @@ class StudioHandler(SimpleHTTPRequestHandler):
 
         raw_bytes = self.rfile.read(length)
         tmp_dir = tempfile.mkdtemp(prefix="cartoon_mp4_")
-        in_path = os.path.join(tmp_dir, "input.webm")
+        ctype = (self.headers.get("Content-Type") or "").lower()
+        in_ext = "mp4" if "mp4" in ctype else "webm"
+        in_path = os.path.join(tmp_dir, f"input.{in_ext}")
         out_path = os.path.join(tmp_dir, "output.mp4")
 
         try:
@@ -77,14 +79,24 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 "-y",
                 "-i",
                 in_path,
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a?",
                 "-c:v",
                 "libx264",
+                "-profile:v",
+                "baseline",
+                "-level",
+                "3.1",
                 "-preset",
                 "veryfast",
                 "-crf",
                 "20",
                 "-pix_fmt",
                 "yuv420p",
+                "-r",
+                "30",
                 "-movflags",
                 "+faststart",
                 "-c:a",

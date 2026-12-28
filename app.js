@@ -70,6 +70,7 @@
     },
     max: {
       name: "Max",
+      species: "human",
       skinColor: "#fed7aa",
       hairStyle: "crown",
       hairColor: "#7c2d12",
@@ -85,6 +86,126 @@
       voiceIndex: 3,
       voicePitch: 0.72,
       voiceRate: 0.92,
+      voiceURI: "",
+    },
+    bunny: {
+      name: "Bunny",
+      species: "rabbit",
+      skinColor: "#f8fafc",
+      hairStyle: "bald",
+      hairColor: "#f9a8d4",
+      shirtColor: "",
+      pantsColor: "#f8fafc",
+      accessory: "backpack",
+      expression: "happy",
+      animation: "jump",
+      scale: 0.92,
+      flip: false,
+      rotY: 20,
+      z: 0,
+      voiceIndex: 0,
+      voicePitch: 1.32,
+      voiceRate: 1.08,
+      voiceURI: "",
+    },
+    monkey: {
+      name: "Monkey",
+      species: "monkey",
+      skinColor: "#92400e",
+      hairStyle: "bald",
+      hairColor: "#fde68a",
+      shirtColor: "#facc15",
+      pantsColor: "#92400e",
+      accessory: "none",
+      expression: "excited",
+      animation: "dance",
+      scale: 0.95,
+      flip: true,
+      rotY: -20,
+      z: 0,
+      voiceIndex: 1,
+      voicePitch: 1.18,
+      voiceRate: 1.12,
+      voiceURI: "",
+    },
+    elephant: {
+      name: "Elephant",
+      species: "elephant",
+      skinColor: "#94a3b8",
+      hairStyle: "bald",
+      hairColor: "#fbcfe8",
+      shirtColor: "",
+      pantsColor: "#94a3b8",
+      accessory: "bow",
+      expression: "happy",
+      animation: "wave",
+      scale: 0.85,
+      flip: false,
+      rotY: 18,
+      z: -0.2,
+      voiceIndex: 2,
+      voicePitch: 1.42,
+      voiceRate: 1.02,
+      voiceURI: "",
+    },
+    parrot: {
+      name: "Parrot",
+      species: "parrot",
+      skinColor: "#22c55e",
+      hairStyle: "bald",
+      hairColor: "#ef4444",
+      shirtColor: "",
+      pantsColor: "#facc15",
+      accessory: "none",
+      expression: "excited",
+      animation: "fly",
+      scale: 0.85,
+      flip: true,
+      rotY: -24,
+      z: -0.4,
+      voiceIndex: 3,
+      voicePitch: 1.48,
+      voiceRate: 1.18,
+      voiceURI: "",
+    },
+    lion: {
+      name: "Lion",
+      species: "lion",
+      skinColor: "#f59e0b",
+      hairStyle: "bald",
+      hairColor: "#b45309",
+      shirtColor: "",
+      pantsColor: "#f59e0b",
+      accessory: "none",
+      expression: "happy",
+      animation: "idle",
+      scale: 1.08,
+      flip: false,
+      rotY: 18,
+      z: 0,
+      voiceIndex: 4,
+      voicePitch: 0.72,
+      voiceRate: 0.92,
+      voiceURI: "",
+    },
+    dog: {
+      name: "Dog",
+      species: "dog",
+      skinColor: "#d97706",
+      hairStyle: "bald",
+      hairColor: "#78350f",
+      shirtColor: "",
+      pantsColor: "#d97706",
+      accessory: "none",
+      expression: "happy",
+      animation: "jump",
+      scale: 0.95,
+      flip: false,
+      rotY: 20,
+      z: 0,
+      voiceIndex: 5,
+      voicePitch: 1.1,
+      voiceRate: 1.05,
       voiceURI: "",
     },
   };
@@ -638,6 +759,26 @@
       el.classList.toggle("active", el.dataset.bgId === sc.background);
     });
 
+    const btnClearBg = document.getElementById("btnClearBg");
+    if (btnClearBg) btnClearBg.style.display = sc.customBg ? "inline-flex" : "none";
+    const speedSel = document.getElementById("videoSpeedSelect");
+    const filterSel = document.getElementById("videoFilterSelect");
+    const weatherSel = document.getElementById("videoWeatherSelect");
+    const introEl = document.getElementById("introTitleInput");
+    const outroEl = document.getElementById("outroTitleInput");
+    if (speedSel) speedSel.value = String(project.speed || 1);
+    if (filterSel) filterSel.value = project.filter || "none";
+    if (weatherSel) weatherSel.value = project.weather || "none";
+    if (introEl) introEl.value = project.introTitle || "";
+    if (outroEl) outroEl.value = project.outroTitle || "";
+    const isVert = project.aspectRatio === "9:16";
+    const cf = document.querySelector(".canvas-frame");
+    if (cf) cf.classList.toggle("vertical", isVert);
+    const b169 = document.getElementById("btnAspect169");
+    const b916 = document.getElementById("btnAspect916");
+    if (b169) b169.classList.toggle("active", !isVert);
+    if (b916) b916.classList.toggle("active", isVert);
+
     sceneTitleEl.value = sc.title || "";
     sceneDialogueEl.value = sc.dialogue || "";
     const btnClearVoice = document.getElementById("btnClearVoice");
@@ -723,6 +864,7 @@
       const rotVal = typeof c.rotY === "number" ? c.rotY : (c.flip ? -24 : 24);
       const pitchVal = typeof c.voicePitch === "number" ? c.voicePitch : 1.0;
       const charVoices = A.getVoicesForLang((sc.talkLang || project.talkLang || "en-US"));
+      const speciesList = R.SPECIES || ["human", "rabbit", "monkey", "elephant", "parrot", "lion", "tiger", "dog", "cat", "bear", "fox", "deer"];
       selectedInspector.innerHTML = `
         <div class="section-title">3D Character: ${escapeHtml(c.name)}</div>
         <div class="field-row">
@@ -731,9 +873,13 @@
             <input id="cName" type="text" value="${escapeHtml(c.name)}" />
           </div>
           <div class="field">
-            <label>Scale (${(c.scale || 1).toFixed(2)})</label>
-            <input id="cScale" type="range" min="0.55" max="1.5" step="0.05" value="${c.scale || 1}" />
+            <label>Type / Animal</label>
+            <select id="cSpecies">${speciesList.map((sp) => `<option value="${sp}" ${(c.species || "human") === sp ? "selected" : ""}>${sp.charAt(0).toUpperCase() + sp.slice(1)}</option>`).join("")}</select>
           </div>
+        </div>
+        <div class="field">
+          <label>Scale (${(c.scale || 1).toFixed(2)})</label>
+          <input id="cScale" type="range" min="0.55" max="1.5" step="0.05" value="${c.scale || 1}" />
         </div>
         <div class="field-row">
           <div class="field">
@@ -803,6 +949,7 @@
         if (el) el.addEventListener("input", (e) => { fn(e.target.value); persist(); renderTimeline(); });
       };
       bind("cName", (v) => { c.name = v; syncUI(); });
+      bind("cSpecies", (v) => { c.species = v; syncUI(); });
       bind("cScale", (v) => { c.scale = parseFloat(v); });
       bind("cAnim", (v) => {
         c.animation = v;
@@ -967,10 +1114,30 @@
     updateTransportReadout();
   }
 
+  function applyProjectPostFX(targetCtx, t, totalDur, showTitleCards) {
+    const FX = window.CartoonFX;
+    if (!FX) return;
+    if (project.weather && project.weather !== "none") {
+      FX.drawWeather(targetCtx, project.weather, t, R.STAGE_W, R.STAGE_H);
+    }
+    if (project.filter && project.filter !== "none") {
+      FX.applyFilter(targetCtx, project.filter, R.STAGE_W, R.STAGE_H);
+    }
+    if (showTitleCards) {
+      const cardDur = 2.5;
+      if (project.introTitle && project.introTitle.trim() && t < cardDur) {
+        FX.drawTitleCard(targetCtx, project.introTitle.trim(), project.title || "", t / cardDur, R.STAGE_W, R.STAGE_H, false);
+      } else if (project.outroTitle && project.outroTitle.trim() && totalDur > cardDur && t > totalDur - cardDur) {
+        FX.drawTitleCard(targetCtx, project.outroTitle.trim(), "", (t - (totalDur - cardDur)) / cardDur, R.STAGE_W, R.STAGE_H, true);
+      }
+    }
+  }
+
   function animationLoop(ts) {
     const nowSec = ts / 1000;
     if (isPlaying) {
-      const dt = Math.min(0.1, (ts - lastFrameTs) / 1000);
+      const speed = Number(project.speed) || 1;
+      const dt = Math.min(0.1, (ts - lastFrameTs) / 1000) * speed;
       lastFrameTs = ts;
       playTime += dt;
       const total = getTotalDuration();
@@ -979,6 +1146,7 @@
         pausePlayback();
       }
       const info = R.renderProjectFrame(ctx, project, playTime, null);
+      applyProjectPostFX(ctx, playTime, total, true);
       if (info.sceneIndex !== lastSpokenSceneIdx && info.sceneIndex >= 0) {
         lastSpokenSceneIdx = info.sceneIndex;
         if (activeSceneIdx !== info.sceneIndex) {
@@ -996,6 +1164,7 @@
       if (sc) {
         const localT = Math.max(0, playTime - getSceneStartTime(activeSceneIdx));
         R.renderSingleScene(ctx, sc, localT > 0.01 ? localT : 1.5, nowSec, selection);
+        applyProjectPostFX(ctx, nowSec, getTotalDuration(), false);
       }
     }
     requestAnimationFrame(animationLoop);
@@ -1165,6 +1334,19 @@
     if (isPlaying) pausePlayback();
     else startPlayback();
   });
+  const btnFullscreen = document.getElementById("btnFullscreen");
+  if (btnFullscreen) {
+    btnFullscreen.addEventListener("click", () => {
+      const frame = document.querySelector(".canvas-frame");
+      if (!frame) return;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else if (frame.requestFullscreen) {
+        frame.requestFullscreen().catch(() => {});
+      }
+    });
+  }
+
   btnStop.addEventListener("click", stopPlayback);
   if (orbitSlider && R.setCameraOrbit) {
     orbitSlider.addEventListener("input", () => {
@@ -1288,13 +1470,14 @@
 
   const BG_KEYWORDS = [
     ["space", /\b(space|moon|planet|astronaut|galaxy|rocket|stars?)\b|అంతరిక్షం|చంద్రుడు|రాకెట్/i],
+    ["forest", /\b(forest|jungle|woods|waterfall|river|bridge|butterflies|clearing|animals?)\b|అడవి|జలపాతం|నది/i],
     ["beach", /\b(beach|ocean|sea|island|sand|waves?|palm)\b|బీచ్|సముద్రం/i],
     ["office", /\b(office|work|desk|meeting|company|boss|laptop|startup)\b|ఆఫీస్|కార్యాలయం/i],
     ["classroom", /\b(school|class|classroom|teacher|student|exam|chalkboard|college)\b|పాఠశాల|తరగతి|టీచర్/i],
     ["city", /\b(city|street|road|town|building|car|traffic|market)\b|నగరం|రోడ్డు|కారు/i],
     ["stage", /\b(stage|show|concert|award|trophy|speech|spotlight|theater|comedy)\b|స్టేజ్|వేదిక|ట్రోఫీ/i],
     ["livingroom", /\b(home|house|room|couch|sofa|family|living)\b|ఇల్లు|కుటుంబం/i],
-    ["park", /\b(park|garden|forest|tree|flowers?|outdoor|meadow)\b|పార్క్|తోట|అడవి/i],
+    ["park", /\b(park|garden|tree|flowers?|outdoor|meadow)\b|పార్క్|తోట/i],
   ];
 
   const PROP_KEYWORDS = [
@@ -1323,12 +1506,97 @@
     { skin: "#f3c19d", shirt: "#ef4444", pants: "#334155", hair: "#451a03" },
   ];
 
-  function createAutoCharacter(name, index) {
+  const ANIMAL_SPECIES_MAP = [
+    ["rabbit", /\b(rabbit|bunny|hare|cottontail)\b|కుందేలు/i, { fur: "#f8fafc", accent: "#f9a8d4", pitch: 1.32, rate: 1.08 }],
+    ["monkey", /\b(monkey|chimp|ape|banana)\b|కోతి/i, { fur: "#92400e", accent: "#fde68a", pitch: 1.18, rate: 1.12 }],
+    ["elephant", /\b(elephant|jumbo|calf)\b|ఏనుగు/i, { fur: "#94a3b8", accent: "#fbcfe8", pitch: 0.9, rate: 0.96 }],
+    ["parrot", /\b(parrot|bird|macaw|owl|eagle|sparrow|crow|peacock|duck)\b|చిలుక|పక్షి/i, { fur: "#22c55e", accent: "#ef4444", pitch: 1.48, rate: 1.18 }],
+    ["lion", /\b(lion|lioness|cub)\b|సింహం/i, { fur: "#f59e0b", accent: "#b45309", pitch: 0.72, rate: 0.92 }],
+    ["tiger", /\b(tiger|tigress)\b|పులి/i, { fur: "#f97316", accent: "#1e293b", pitch: 0.76, rate: 0.95 }],
+    ["dog", /\b(dog|puppy|pup|hound|wolf)\b|కుక్క/i, { fur: "#d97706", accent: "#78350f", pitch: 1.08, rate: 1.04 }],
+    ["cat", /\b(cat|kitten|kitty)\b|పిల్లి/i, { fur: "#fb923c", accent: "#f9a8d4", pitch: 1.36, rate: 1.08 }],
+    ["bear", /\b(bear|teddy|panda)\b|ఎలుగుబంటి/i, { fur: "#78350f", accent: "#d6b892", pitch: 0.78, rate: 0.92 }],
+    ["fox", /\b(fox|vixen)\b|నక్క/i, { fur: "#ea580c", accent: "#1e293b", pitch: 1.15, rate: 1.08 }],
+    ["deer", /\b(deer|fawn|stag|reindeer)\b|జింక/i, { fur: "#b45309", accent: "#fef3c7", pitch: 1.24, rate: 1.02 }],
+  ];
+
+  function detectAnimalSpecies(text) {
+    for (const [sp, re, style] of ANIMAL_SPECIES_MAP) {
+      if (re.test(text)) return { species: sp, style };
+    }
+    return null;
+  }
+
+  function createAutoCharacter(name, index, descText = "") {
+    const combined = `${name} ${descText}`;
+    const animal = detectAnimalSpecies(combined);
     const pal = AUTO_PALETTE[index % AUTO_PALETTE.length];
-    const isFemale = FEMALE_HINTS.test(name);
-    const isRoyal = ROYAL_HINTS.test(name);
-    const isHero = HERO_HINTS.test(name);
-    const isSmart = SMART_HINTS.test(name);
+    const isFemale = FEMALE_HINTS.test(combined);
+    const isRoyal = ROYAL_HINTS.test(combined);
+    const isHero = HERO_HINTS.test(combined);
+    const isSmart = SMART_HINTS.test(combined);
+    const isBaby = /\b(baby|cub|puppy|kitten|calf|fawn)\b/i.test(name) || /\b(baby|cub|puppy|kitten)\b/i.test(descText);
+    const isMother = !isBaby && /\b(mother|mom|mama|father|dad|giant)\b/i.test(combined);
+
+    const slots = [380, 900, 640, 230, 1050];
+    const x = slots[index % slots.length];
+    const flip = x > 640;
+
+    if (animal) {
+      let fur = animal.style.fur;
+      if (/\bwhite\b/i.test(descText)) fur = "#f8fafc";
+      else if (/\bbrown\b/i.test(descText)) fur = "#92400e";
+      else if (/\bgreen\b/i.test(descText)) fur = "#22c55e";
+      else if (/\bgrey|gray\b/i.test(descText)) fur = "#94a3b8";
+      else if (/\borange\b/i.test(descText)) fur = "#f97316";
+      else if (/\bblack\b/i.test(descText)) fur = "#334155";
+
+      let shirt = "";
+      if (/\byellow\s+(?:t-?shirt|shirt)\b/i.test(descText)) shirt = "#facc15";
+      else if (/\bred\s+(?:t-?shirt|shirt)\b/i.test(descText)) shirt = "#ef4444";
+      else if (/\bblue\s+(?:t-?shirt|shirt)\b/i.test(descText)) shirt = "#3b82f6";
+      else if (/\bgreen\s+(?:t-?shirt|shirt)\b/i.test(descText)) shirt = "#22c55e";
+
+      let accessory = "none";
+      if (/\bbackpack\b/i.test(descText)) accessory = "backpack";
+      else if (/\bbow\b/i.test(descText)) accessory = "bow";
+      else if (isRoyal) accessory = "none";
+
+      let scale = 0.96;
+      if (isMother && animal.species === "elephant") scale = 1.24;
+      else if (isMother) scale = 1.12;
+      else if (isBaby) scale = 0.78;
+      else if (animal.species === "parrot") scale = 0.85;
+
+      let pitch = animal.style.pitch;
+      if (isBaby) pitch = 1.45;
+      else if (isMother && isFemale) pitch = 1.15;
+
+      return {
+        id: uid("char"),
+        name,
+        species: animal.species,
+        x,
+        y: 615,
+        z: index >= 2 ? -0.5 : 0,
+        walkToX: null,
+        skinColor: fur,
+        hairStyle: isRoyal ? "crown" : "bald",
+        hairColor: animal.style.accent,
+        shirtColor: shirt,
+        pantsColor: fur,
+        accessory,
+        expression: "happy",
+        animation: animal.species === "parrot" ? "fly" : "idle",
+        scale,
+        flip,
+        rotY: flip ? -24 : 24,
+        voiceIndex: index,
+        voicePitch: pitch,
+        voiceRate: animal.style.rate,
+        voiceURI: "",
+      };
+    }
 
     let hairStyle = isFemale ? (index % 2 === 0 ? "bun" : "long") : (index % 2 === 0 ? "spiky" : "short");
     let accessory = "none";
@@ -1337,13 +1605,10 @@
     else if (isSmart) accessory = "glasses";
     else if (index % 3 === 1) accessory = "headphones";
 
-    const slots = [380, 900, 640, 230, 1050];
-    const x = slots[index % slots.length];
-    const flip = x > 640;
-
     return {
       id: uid("char"),
       name,
+      species: "human",
       x,
       y: 615,
       z: index >= 2 ? -0.6 : 0,
@@ -1412,6 +1677,19 @@
   }
 
   const ROLE_NOUNS = [
+    ["Bunny", /\b(bunny|rabbit|hare)\b/i],
+    ["Monkey", /\b(monkey|chimp)\b/i],
+    ["Baby Elephant", /\bbaby\s+elephant\b/i],
+    ["Mother Elephant", /\bmother\s+elephant\b/i],
+    ["Elephant", /\belephant\b/i],
+    ["Parrot", /\b(parrot|bird)\b/i],
+    ["Lion", /\blion\b/i],
+    ["Tiger", /\btiger\b/i],
+    ["Dog", /\b(dog|puppy)\b/i],
+    ["Cat", /\b(cat|kitten)\b/i],
+    ["Bear", /\bbear\b/i],
+    ["Fox", /\bfox\b/i],
+    ["Deer", /\bdeer\b/i],
     ["King", /\b(king|emperor|maharaja)\b/i],
     ["Queen", /\b(queen|empress)\b/i],
     ["Prince", /\bprince\b/i],
@@ -1486,6 +1764,7 @@
     const teluguRoles = [
       "రాజు", "రాణి", "సీత", "ప్రియ", "రవి", "కార్తీక్", "రాము", "కృష్ణ", "లక్ష్మి",
       "టీచర్", "డాక్టర్", "హీరో", "అమ్మ", "నాన్న", "స్నేహితుడు", "అబ్బాయి", "అమ్మాయి", "రైతు", "పిల్లవాడు",
+      "కుందేలు", "కోతి", "ఏనుగు", "చిలుక", "సింహం", "పులి", "కుక్క", "పిల్లి", "ఎలుగుబంటి", "నక్క", "జింక",
     ];
     teluguRoles.forEach((trName) => {
       if (outsideQuotes.includes(trName)) addName(trName);
@@ -1557,16 +1836,18 @@
       else extractedMusic = "upbeat";
     }
 
-    const finalTextMatch = raw.match(/FINAL\s+SCREEN\s+TEXT\s*:\s*([\s\S]*?)(?=\n\s*(?:BACKGROUND\s+MUSIC|IMPORTANT|VIDEO\s+GENERATION|SCENE\s+\d+)|$)/i);
+    const finalTextMatch = raw.match(/FINAL\s+SCREEN\s+TEXT\s*:\s*([\s\S]*?)(?=\n\s*(?:---|BACKGROUND\s+MUSIC|IMPORTANT|VIDEO\s+GENERATION|MORAL|SCENE\s+\d+)|$)/i);
     const finalScreenText = finalTextMatch
       ? finalTextMatch[1].trim().replace(/^["“]|["”]$/g, "").trim()
       : "";
 
     // 2) Trim off instructions/footer sections before splitting SCENE blocks
     const bodyOnly = raw
+      .replace(/FINAL\s+NARRATOR\s+VOICE\s*:[\s\S]*$/i, "")
       .replace(/FINAL\s+SCREEN\s+TEXT\s*:[\s\S]*$/i, "")
       .replace(/BACKGROUND\s+MUSIC\s*:[\s\S]*$/i, "")
-      .replace(/(?:IMPORTANT\s+)?VIDEO\s+GENERATION\s+INSTRUCTIONS\s*:[\s\S]*$/i, "");
+      .replace(/(?:IMPORTANT\s+(?:AI\s+)?)?VIDEO\s+GENERATION\s+INSTRUCTIONS\s*:[\s\S]*$/i, "")
+      .replace(/MORAL\s+OF\s+THE\s+STORY\s*:[\s\S]*$/i, "");
 
     // 3) Split into SCENE N: blocks
     const sceneHeaderRe = /(?:^|\n)\s*SCENE\s+(\d+)\s*[:\-]\s*([^\n]*)/gi;
@@ -1582,50 +1863,111 @@
       return {
         num: cur.num,
         header: cur.header,
-        body: bodyOnly.slice(cur.endOfHeader, nextIdx).trim(),
+        body: bodyOnly.slice(cur.endOfHeader, nextIdx).replace(/^\s*-{3,}\s*$/gm, "").trim(),
       };
     });
 
-    // 4) Determine total consistent cast size & names across the whole screenplay
+    // 4) Determine total consistent cast (parse MAIN CHARACTERS: section first, including animal species & aliases!)
     const globalBg = detectBgFromText(bodyOnly, "park");
     const globalHasBikes = /\b(bicycle|bicycles|cycling|cyclist|cyclists|bike|bikes|pedal|wheels)\b/i.test(raw);
     const mentionsFour = /\b(four|4)\s+(?:best\s+)?(?:friends|cyclists|people|kids|boys|girls)\b/i.test(raw);
     const mentionsThree = /\b(three|3)\s+(?:best\s+)?(?:friends|cyclists|people|kids|boys|girls)\b/i.test(raw);
 
     const castMap = new Map();
-    const defaultFriendNames = ["Maya", "Leo", "Zara", "Max"];
-    const targetCastSize = mentionsFour ? 4 : mentionsThree ? 3 : 2;
-    for (let i = 0; i < targetCastSize; i++) {
-      const base = makeChar(defaultFriendNames[i].toLowerCase(), {
-        name: defaultFriendNames[i],
-        hasBicycle: globalHasBikes,
+    const aliasMap = new Map(); // lowercase alias -> canonical cast key
+    let hasExplicitCast = false;
+
+    const mainCharsMatch = bodyOnly.match(/MAIN\s+CHARACTERS\s*:\s*([\s\S]*?)(?=\n\s*(?:---|SCENE\s+\d+)|$)/i);
+    if (mainCharsMatch) {
+      const charSection = mainCharsMatch[1];
+      const entryRe = /(?:^|\n)\s*\d+\.\s*([A-Za-z\u0C00-\u0C7F][A-Za-z\u0C00-\u0C7F\s]{1,28})\s*:\s*([\s\S]*?)(?=\n\s*\d+\.\s*[A-Za-z\u0C00-\u0C7F]|\n\s*-{3,}|$)/g;
+      let em;
+      let idx = 0;
+      while ((em = entryRe.exec(charSection)) !== null) {
+        const rawName = titleCase(em[1].trim().toLowerCase());
+        const desc = em[2].trim();
+        const ch = createAutoCharacter(rawName, idx++, desc);
+        const key = rawName.toLowerCase();
+        castMap.set(key, ch);
+        aliasMap.set(key, key);
+        // Extract alias like "named Bobo" or "called Rocky"
+        const namedM = desc.match(/\b(?:named|called)\s+([A-Za-z\u0C00-\u0C7F]{2,18})\b/i);
+        if (namedM) {
+          aliasMap.set(namedM[1].toLowerCase(), key);
+        }
+        hasExplicitCast = true;
+      }
+    }
+
+    // Also auto-detect any animal characters if no MAIN CHARACTERS block was provided
+    if (!hasExplicitCast) {
+      const detectedAnimals = [];
+      ROLE_NOUNS.slice(0, 13).forEach(([label, re]) => {
+        if (re.test(bodyOnly) && !detectedAnimals.some((a) => a.toLowerCase().includes(label.toLowerCase()))) {
+          if (label === "Elephant" && detectedAnimals.some((a) => a.toLowerCase().includes("elephant"))) return;
+          detectedAnimals.push(label);
+        }
       });
-      castMap.set(base.name.toLowerCase(), base);
+      if (detectedAnimals.length > 0) {
+        detectedAnimals.forEach((aname, i) => {
+          const ch = createAutoCharacter(aname, i, bodyOnly);
+          const key = aname.toLowerCase();
+          castMap.set(key, ch);
+          aliasMap.set(key, key);
+        });
+        hasExplicitCast = true;
+      }
+    }
+
+    if (castMap.size === 0) {
+      const defaultFriendNames = ["Maya", "Leo", "Zara", "Max"];
+      const targetCastSize = mentionsFour ? 4 : mentionsThree ? 3 : 2;
+      for (let i = 0; i < targetCastSize; i++) {
+        const base = makeChar(defaultFriendNames[i].toLowerCase(), {
+          name: defaultFriendNames[i],
+          hasBicycle: globalHasBikes,
+        });
+        castMap.set(base.name.toLowerCase(), base);
+        aliasMap.set(base.name.toLowerCase(), base.name.toLowerCase());
+      }
     }
     const masterCast = Array.from(castMap.values());
 
-    // Position helper for N characters neatly side-by-side
-    const layoutCast = (count, opts = {}) => {
-      const chosen = masterCast.slice(0, Math.min(count, masterCast.length));
+    // Position helper for a specific list of characters (up to 5) neatly spaced across the stage
+    const layoutSpecificCast = (chosenList, opts = {}) => {
+      const chosen = chosenList.slice(0, 5);
       const positionsByCount = {
         1: [640],
         2: [430, 850],
-        3: [310, 640, 970],
+        3: [300, 640, 980],
         4: [220, 495, 785, 1060],
+        5: [175, 405, 640, 875, 1105],
       };
       const xs = positionsByCount[chosen.length] || [380, 900];
       return chosen.map((c, idx) => ({
         ...c,
         id: c.id,
         x: xs[idx],
-        y: 615,
+        y: c.species === "parrot" ? 540 : 615,
         z: idx % 2 === 0 ? 0.15 : -0.35,
         rotY: opts.sideView ? 62 : (idx < chosen.length / 2 ? 22 : -22),
         flip: opts.sideView ? false : idx >= chosen.length / 2,
         hasBicycle: !!opts.hasBikes,
         expression: opts.expression || "happy",
-        animation: opts.animation || (opts.hasBikes ? "cycle" : "idle"),
+        animation: c.species === "parrot" ? "fly" : (opts.animation || (opts.hasBikes ? "cycle" : "idle")),
       }));
+    };
+
+    const layoutCast = (count, opts = {}) => layoutSpecificCast(masterCast.slice(0, Math.min(count, masterCast.length)), opts);
+
+    const resolveSpeakerKey = (rawSpeaker) => {
+      if (!rawSpeaker) return null;
+      const cleaned = rawSpeaker.trim().toLowerCase();
+      if (aliasMap.has(cleaned)) return aliasMap.get(cleaned);
+      for (const [alias, key] of aliasMap.entries()) {
+        if (cleaned.includes(alias) || alias.includes(cleaned)) return key;
+      }
+      return null;
     };
 
     const chosenStoryLang = storyLangSelect ? storyLangSelect.value : "auto";
@@ -1635,23 +1977,39 @@
 
     sceneBlocks.forEach((blk, bIdx) => {
       const fullText = `${blk.header}\n${blk.body}`;
-      // Parse exact duration from "(0–10 SECONDS)" or "(10-15s)"
-      const durMatch = blk.header.match(/(\d+)\s*[–\-to]+\s*(\d+)\s*(?:seconds?|secs?|s\b)/i);
+      // Parse exact duration from header OR first line of body: "(0–15 SECONDS)" or "(10-15s)"
+      const durMatch = fullText.slice(0, 140).match(/(\d+)\s*[–\-to]+\s*(\d+)\s*(?:seconds?|secs?|s\b)/i);
       const totalDur = durMatch ? Math.max(2, Number(durMatch[2]) - Number(durMatch[1])) : 6;
 
       const bg = detectBgFromText(fullText, globalBg);
       const hasBikes = globalHasBikes || /\b(bicycle|bicycles|cycling|cyclist|bike|pedal)\b/i.test(fullText);
       const isHighFive = /\bhigh[\s\-]?five\b/i.test(fullText);
-      const isSunset = /\bsunset\b/i.test(fullText);
       const isDrone = /\b(drone|aerial)\b/i.test(fullText);
       const isCloseUp = /\bclose[\s\-]?ups?\b/i.test(fullText);
       const isWide = /\bwide[\s\-]?angle\b/i.test(fullText);
 
-      // Determine exact character count for this scene
-      if (/\b(all\s+four|four\s+(?:best\s+)?friends|two\s+more|other\s+two|arriving\s+friends)\b/i.test(fullText)) {
-        currentCastCount = Math.min(4, masterCast.length);
-      } else if (/\b(only\s+two|two\s+(?:best\s+)?friends)\b/i.test(fullText) && bIdx === 0) {
-        currentCastCount = 2;
+      // Determine which characters appear in this scene
+      let sceneCastList = null;
+      if (hasExplicitCast) {
+        const presentKeys = [];
+        const lowerFull = fullText.toLowerCase();
+        for (const [alias, key] of aliasMap.entries()) {
+          const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (new RegExp(`\\b${escaped}\\b`, "i").test(lowerFull) && !presentKeys.includes(key)) {
+            presentKeys.push(key);
+          }
+        }
+        if (presentKeys.length > 0) {
+          sceneCastList = presentKeys.map((k) => castMap.get(k)).filter(Boolean);
+        } else {
+          sceneCastList = masterCast.slice(0, Math.min(3, masterCast.length));
+        }
+      } else {
+        if (/\b(all\s+four|four\s+(?:best\s+)?friends|two\s+more|other\s+two|arriving\s+friends)\b/i.test(fullText)) {
+          currentCastCount = Math.min(4, masterCast.length);
+        } else if (/\b(only\s+two|two\s+(?:best\s+)?friends)\b/i.test(fullText) && bIdx === 0) {
+          currentCastCount = 2;
+        }
       }
 
       let camera = bIdx % 2 === 0 ? "orbit-right" : "orbit-left";
@@ -1661,28 +2019,66 @@
       else if (/\balongside\b/i.test(fullText)) camera = "pan-right";
 
       const anim = isHighFive ? "highfive" : hasBikes ? "cycle" : detectMoodAndAnim(fullText).animation;
-      const expr = /\b(silly|jok|laugh|funny)\b/i.test(fullText) ? "excited" : "happy";
+      const expr = /\b(silly|jok|laugh|funny|giggle)\b/i.test(fullText) ? "excited" : /\b(cry|crying|sniff|scared|worried)\b/i.test(fullText) ? "sad" : "happy";
 
-      // Extract all quoted dialogues inside this scene
-      const quotes = [];
-      const qRe = /["“]([^"”]+)["”]/g;
-      let qm;
-      while ((qm = qRe.exec(blk.body)) !== null) {
-        const q = qm[1].trim();
-        if (q) quotes.push(q);
+      // Extract quoted dialogues WITH their exact speaker (supports "Speaker:\n\"quote\"", "Speaker: \"quote\"", or inline quotes)
+      const dialogueEntries = [];
+      const bodyLines = blk.body.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let pendingSpeaker = null;
+      for (let li = 0; li < bodyLines.length; li++) {
+        const ln = bodyLines[li];
+        if (/^(?:CAMERA|DIALOGUE|SCENE)\s*:/i.test(ln)) { pendingSpeaker = null; continue; }
+        // Case A: "Speaker:" alone on a line
+        const soloSp = ln.match(/^([A-Za-z\u0C00-\u0C7F][A-Za-z\u0C00-\u0C7F\s]{1,26}):$/);
+        if (soloSp) {
+          pendingSpeaker = soloSp[1].trim();
+          continue;
+        }
+        // Case B: "Speaker: \"quote\"" on one line
+        const sameLineSp = ln.match(/^([A-Za-z\u0C00-\u0C7F][A-Za-z\u0C00-\u0C7F\s]{1,26}):\s*["“]([^"”]+)["”]/);
+        if (sameLineSp) {
+          dialogueEntries.push({ speakerName: sameLineSp[1].trim(), text: sameLineSp[2].trim() });
+          pendingSpeaker = null;
+          continue;
+        }
+        // Case C: Quotes on this line (uses pendingSpeaker if set)
+        const qRe = /["“]([^"”]+)["”]/g;
+        let qm;
+        let foundQ = false;
+        while ((qm = qRe.exec(ln)) !== null) {
+          const q = qm[1].trim();
+          if (q) {
+            dialogueEntries.push({ speakerName: pendingSpeaker, text: q });
+            foundQ = true;
+          }
+        }
+        if (foundQ) pendingSpeaker = null;
       }
 
       const cleanHeaderTitle = blk.header.replace(/\([^)]*\)/g, "").trim();
-      const firstSentence = (blk.body.split(/(?<=[.!?])\s+/)[0] || cleanHeaderTitle).slice(0, 95);
 
-      if (quotes.length > 0) {
-        const sliceDur = Math.max(2.5, Number((totalDur / quotes.length).toFixed(1)));
-        quotes.forEach((quoteText, qIdx) => {
-          const chars = layoutCast(currentCastCount, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive });
-          const speakerIdx = (globalDialogueSpeaker++) % chars.length;
-          const speaker = chars[speakerIdx];
-          if (speaker && !hasBikes && !isHighFive) speaker.animation = "talk";
+      if (dialogueEntries.length > 0) {
+        const sliceDur = Math.max(2.2, Number((totalDur / dialogueEntries.length).toFixed(1)));
+        dialogueEntries.forEach((entry, qIdx) => {
+          const chars = sceneCastList
+            ? layoutSpecificCast(sceneCastList, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive })
+            : layoutCast(currentCastCount, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive });
+
+          let speaker = null;
+          const spKey = resolveSpeakerKey(entry.speakerName);
+          if (spKey) {
+            const targetObj = castMap.get(spKey);
+            if (targetObj) speaker = chars.find((c) => c.id === targetObj.id);
+          }
+          if (!speaker) {
+            speaker = chars[(globalDialogueSpeaker++) % chars.length];
+          }
+          if (speaker && !hasBikes && !isHighFive && speaker.species !== "parrot") {
+            speaker.animation = "talk";
+          }
+          const quoteText = entry.text;
           const hasTelugu = /[\u0C00-\u0C7F]/.test(quoteText);
+          const isLastSlice = bIdx === sceneBlocks.length - 1 && qIdx === dialogueEntries.length - 1;
           generated.push({
             id: uid("sc"),
             title: bIdx === 0 && qIdx === 0 ? (extractedTitle || cleanHeaderTitle) : (qIdx === 0 ? cleanHeaderTitle : ""),
@@ -1694,13 +2090,15 @@
             speakerId: speaker ? speaker.id : "",
             dialogue: quoteText,
             bubbleStyle: "speech",
-            caption: "",
+            caption: isLastSlice && finalScreenText ? finalScreenText : "",
             characters: chars,
             props: detectPropsFromText(fullText),
           });
         });
       } else {
-        const chars = layoutCast(currentCastCount, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive });
+        const chars = sceneCastList
+          ? layoutSpecificCast(sceneCastList, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive })
+          : layoutCast(currentCastCount, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive });
         if (/\bsilly\b/i.test(fullText) && chars[0]) chars[0].expression = "wink";
         const isLastScene = bIdx === sceneBlocks.length - 1;
         generated.push({
@@ -1975,9 +2373,19 @@
       : `Recording 1280x720 ${modeLabel} animation frames and soundtrack...`;
 
     const totalDur = getTotalDuration();
+    const speed = Number(project.speed) || 1;
+    const isVertical = project.aspectRatio === "9:16";
+    let recordCanvas = canvas;
+    let outCtx = null;
+    if (isVertical) {
+      recordCanvas = document.createElement("canvas");
+      recordCanvas.width = 720;
+      recordCanvas.height = 1280;
+      outCtx = recordCanvas.getContext("2d");
+    }
     A.unlockAudio();
     const audioStream = await A.prepareExportAudio();
-    const videoStream = canvas.captureStream(30);
+    const videoStream = recordCanvas.captureStream(30);
     A.startMusic(project.music || "upbeat");
     const tracks = [...videoStream.getVideoTracks()];
     if (capturingVoices && tabAudioStream && tabAudioStream.getAudioTracks().length) {
@@ -1998,7 +2406,7 @@
     const nativeH264Mime = h264Mp4Candidates.find((m) => MediaRecorder.isTypeSupported(m));
     const isNativeMp4 = Boolean(nativeH264Mime);
     const mimeType = nativeH264Mime || webmCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
-    const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 4_000_000 });
+    const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 6_000_000 });
     const chunks = [];
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) chunks.push(ev.data);
@@ -2014,9 +2422,22 @@
     let lastScene = -1;
     await new Promise((resolve) => {
       function step(ts) {
-        const elapsed = (ts - startWall) / 1000;
+        const elapsed = ((ts - startWall) / 1000) * speed;
         const clamped = Math.min(elapsed, totalDur);
         const info = R.renderProjectFrame(ctx, project, clamped, null);
+        applyProjectPostFX(ctx, clamped, totalDur, true);
+        if (isVertical && outCtx) {
+          // Blurred full-bleed background + crisp center vertical crop for 9:16 Shorts/Reels
+          outCtx.fillStyle = "#020617";
+          outCtx.fillRect(0, 0, 720, 1280);
+          outCtx.save();
+          outCtx.filter = "blur(18px) brightness(0.55)";
+          outCtx.drawImage(canvas, 0, 0, R.STAGE_W, R.STAGE_H, -460, 0, 1640, 1280);
+          outCtx.restore();
+          const drawH = 720;
+          const drawW = 1280 * (720 / 720);
+          outCtx.drawImage(canvas, (R.STAGE_W - 720) / 2, 0, 720, 720, 0, 280, 720, 720);
+        }
         if (info.sceneIndex !== lastScene) {
           lastScene = info.sceneIndex;
           A.playSfx("pop");
@@ -2071,19 +2492,14 @@
       .trim()
       .slice(0, 80) || "Cartoon Story";
 
-    if (isNativeMp4) {
-      exportProgressFill.style.width = "100%";
-      exportStatus.textContent = "Video ready! Download started automatically — or click 'Save Video File' below.";
-      triggerDownload(webmBlob, `${storyFileBase}.mp4`);
-      return;
-    }
-
-    exportStatus.textContent = "Finalizing MP4 video...";
+    // Always try FFmpeg /api/convert-mp4 FIRST (even if browser recorded native MP4),
+    // because Chrome's MediaRecorder MP4 uses fragmented iso6 + yuvj420p + audio-first which fails in Windows/Android players!
+    exportStatus.textContent = "Finalizing universal H.264 MP4 video...";
     exportProgressFill.style.width = "85%";
     try {
       const resp = await fetch("/api/convert-mp4", {
         method: "POST",
-        headers: { "Content-Type": "video/webm" },
+        headers: { "Content-Type": isNativeMp4 ? "video/mp4" : "video/webm" },
         body: webmBlob,
       });
       if (!resp.ok) {
@@ -2092,12 +2508,13 @@
       }
       const mp4Blob = await resp.blob();
       exportProgressFill.style.width = "100%";
-      exportStatus.textContent = "Video ready! Download started automatically — or click 'Save Video File' below.";
+      exportStatus.textContent = "Video ready! Download started automatically — or click 'Save' below.";
       triggerDownload(mp4Blob, `${storyFileBase}.mp4`);
     } catch (err) {
       exportProgressFill.style.width = "100%";
-      exportStatus.textContent = "Video ready! (Saved as .webm because no MP4 server is running on GitHub Pages.)";
-      triggerDownload(webmBlob, `${storyFileBase}.webm`);
+      const ext = isNativeMp4 ? "mp4" : "webm";
+      exportStatus.textContent = `Video ready! Click 'Save' below if download didn't start automatically.`;
+      triggerDownload(webmBlob, `${storyFileBase}.${ext}`);
     }
   }
 
@@ -2118,6 +2535,68 @@
     a.click();
     a.remove();
   }
+
+  // Wire new Video Features (9:16 Shorts, Speed, Filters, Weather, Title Cards, Custom BG & MP3 Upload)
+  const btnAspect169 = document.getElementById("btnAspect169");
+  const btnAspect916 = document.getElementById("btnAspect916");
+  if (btnAspect169) btnAspect169.addEventListener("click", () => { project.aspectRatio = "16:9"; persist(); syncUI(); });
+  if (btnAspect916) btnAspect916.addEventListener("click", () => { project.aspectRatio = "9:16"; persist(); syncUI(); });
+
+  const btnUploadBg = document.getElementById("btnUploadBg");
+  const btnClearBg = document.getElementById("btnClearBg");
+  const bgFileInput = document.getElementById("bgFileInput");
+  if (btnUploadBg && bgFileInput) {
+    btnUploadBg.addEventListener("click", () => bgFileInput.click());
+    bgFileInput.addEventListener("change", () => {
+      const file = bgFileInput.files && bgFileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const sc = activeScene();
+        if (sc) { sc.customBg = reader.result; persist(); syncUI(); }
+      };
+      reader.readAsDataURL(file);
+      bgFileInput.value = "";
+    });
+  }
+  if (btnClearBg) {
+    btnClearBg.addEventListener("click", () => {
+      const sc = activeScene();
+      if (sc) { delete sc.customBg; persist(); syncUI(); }
+    });
+  }
+
+  const btnUploadMusic = document.getElementById("btnUploadMusic");
+  const musicFileInput = document.getElementById("musicFileInput");
+  if (btnUploadMusic && musicFileInput) {
+    btnUploadMusic.addEventListener("click", () => musicFileInput.click());
+    musicFileInput.addEventListener("change", () => {
+      const file = musicFileInput.files && musicFileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        await A.setCustomMusic(reader.result);
+        project.music = "custom";
+        musicSelect.value = "custom";
+        btnUploadMusic.textContent = `Audio: ${file.name.slice(0, 18)}`;
+        persist();
+        if (isPlaying) A.startMusic("custom");
+      };
+      reader.readAsDataURL(file);
+      musicFileInput.value = "";
+    });
+  }
+
+  const videoSpeedSelect = document.getElementById("videoSpeedSelect");
+  const videoFilterSelect = document.getElementById("videoFilterSelect");
+  const videoWeatherSelect = document.getElementById("videoWeatherSelect");
+  const introTitleInput = document.getElementById("introTitleInput");
+  const outroTitleInput = document.getElementById("outroTitleInput");
+  if (videoSpeedSelect) videoSpeedSelect.addEventListener("change", () => { project.speed = parseFloat(videoSpeedSelect.value) || 1; persist(); });
+  if (videoFilterSelect) videoFilterSelect.addEventListener("change", () => { project.filter = videoFilterSelect.value; persist(); });
+  if (videoWeatherSelect) videoWeatherSelect.addEventListener("change", () => { project.weather = videoWeatherSelect.value; persist(); });
+  if (introTitleInput) introTitleInput.addEventListener("input", () => { project.introTitle = introTitleInput.value; persist(); });
+  if (outroTitleInput) outroTitleInput.addEventListener("input", () => { project.outroTitle = outroTitleInput.value; persist(); });
 
   const btnClearAll = document.getElementById("btnClearAll");
   if (btnClearAll) {

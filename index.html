@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cartoon Studio — 3D &amp; 2D Cartoon Video Maker</title>
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 <body>
   <div class="app-shell">
@@ -19,6 +19,10 @@
         <div class="mode-toggle" role="group" aria-label="Render mode">
           <button id="btnMode3D" class="mode-btn active" type="button">3D</button>
           <button id="btnMode2D" class="mode-btn" type="button">2D</button>
+        </div>
+        <div class="mode-toggle" role="group" aria-label="Video aspect ratio">
+          <button id="btnAspect169" class="mode-btn active" type="button" title="16:9 YouTube Landscape">16:9</button>
+          <button id="btnAspect916" class="mode-btn" type="button" title="9:16 Vertical Shorts &amp; Reels">9:16</button>
         </div>
         <div class="mode-toggle" role="group" aria-label="Talking language">
           <button id="btnTalkTe" class="mode-btn active" type="button">తెలుగు</button>
@@ -40,6 +44,11 @@
       <aside class="sidebar">
         <div class="section-title">3D Background</div>
         <div id="bgGrid" class="chip-grid"></div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button id="btnUploadBg" class="btn btn-sm" type="button" style="flex:1;">Upload Custom BG</button>
+          <button id="btnClearBg" class="btn btn-sm btn-danger" type="button" style="display:none;">Clear</button>
+          <input id="bgFileInput" type="file" accept="image/*" hidden />
+        </div>
 
         <div class="section-title">Add 3D Character</div>
         <div class="chip-grid">
@@ -47,6 +56,16 @@
           <button class="asset-chip" data-add-char="leo">+ Leo</button>
           <button class="asset-chip" data-add-char="zara">+ Zara</button>
           <button class="asset-chip" data-add-char="max">+ Max (Hero)</button>
+        </div>
+
+        <div class="section-title">Add Animal Character</div>
+        <div class="chip-grid">
+          <button class="asset-chip" data-add-char="bunny">+ Bunny</button>
+          <button class="asset-chip" data-add-char="monkey">+ Monkey</button>
+          <button class="asset-chip" data-add-char="elephant">+ Elephant</button>
+          <button class="asset-chip" data-add-char="parrot">+ Parrot</button>
+          <button class="asset-chip" data-add-char="lion">+ Lion</button>
+          <button class="asset-chip" data-add-char="dog">+ Dog</button>
         </div>
 
         <div class="section-title">Add 3D Prop</div>
@@ -84,12 +103,61 @@
             <option value="playful">Playful Bounce</option>
             <option value="chill">Chill Lo-Fi</option>
             <option value="dramatic">Dramatic Twist</option>
+            <option value="custom">Custom Uploaded Audio</option>
             <option value="none">No Music</option>
           </select>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button id="btnUploadMusic" class="btn btn-sm" type="button" style="flex:1;">Upload MP3 / Audio</button>
+          <input id="musicFileInput" type="file" accept="audio/*" hidden />
         </div>
         <div class="field">
           <label for="musicVolSlider">Music Volume (<span id="musicVolVal">50%</span>)</label>
           <input id="musicVolSlider" type="range" min="0" max="100" step="5" value="50" />
+        </div>
+
+        <div class="section-title">Video FX &amp; Title Cards</div>
+        <div class="field-row">
+          <div class="field">
+            <label for="videoSpeedSelect">Speed</label>
+            <select id="videoSpeedSelect">
+              <option value="0.5">0.5x Slow</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x Normal</option>
+              <option value="1.5">1.5x Fast</option>
+              <option value="2">2x Fast</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="videoFilterSelect">Color Filter</label>
+            <select id="videoFilterSelect">
+              <option value="none">None</option>
+              <option value="cinematic">Cinematic</option>
+              <option value="warm">Warm Sunset</option>
+              <option value="vibrant">Vibrant</option>
+              <option value="vintage">Vintage</option>
+              <option value="bw">Black &amp; White</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="videoWeatherSelect">Weather / Effects</label>
+          <select id="videoWeatherSelect">
+            <option value="none">None</option>
+            <option value="rain">Rain</option>
+            <option value="snow">Snow</option>
+            <option value="sunset">Golden Sunset</option>
+            <option value="confetti">Confetti</option>
+            <option value="sparkles">Magic Sparkles</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="introTitleInput">Intro Title Card (2.5s)</label>
+          <input id="introTitleInput" type="text" placeholder="Optional intro title..." />
+        </div>
+        <div class="field">
+          <label for="outroTitleInput">Outro End Card (2.5s)</label>
+          <input id="outroTitleInput" type="text" placeholder="Optional ending text..." />
         </div>
       </aside>
 
@@ -110,6 +178,7 @@
             <span>3D Angle</span>
             <input id="orbitSlider" type="range" min="-55" max="55" step="1" value="0" style="width:76px;accent-color:var(--accent-2);" title="3D Camera Orbit Angle" />
           </label>
+          <button id="btnFullscreen" class="btn btn-sm" type="button" title="Fullscreen Theater View">Full View</button>
           <button id="btnQuickDownload" class="btn btn-primary btn-sm" type="button">Download Video</button>
         </div>
       </section>
@@ -264,9 +333,9 @@ Later in space, King Max celebrated with a golden trophy: "విజయం మ�
     </div>
   </div>
 
-  <script src="./renderer.js?v=7"></script>
-  <script src="./renderer3d.js?v=7"></script>
-  <script src="./audio.js?v=13"></script>
-  <script src="./app.js?v=18"></script>
+  <script src="./renderer.js?v=11"></script>
+  <script src="./renderer3d.js?v=11"></script>
+  <script src="./audio.js?v=14"></script>
+  <script src="./app.js?v=22"></script>
 </body>
 </html>

@@ -10,6 +10,9 @@
   let voiceVolume = 1.0;
   let speechUnlocked = false;
   let activeVoiceSource = null;
+  let customMusicDataUrl = null;
+  let customMusicBuffer = null;
+  let customMusicSource = null;
   let currentUtterance = null;
   let speakTimer = null;
   let cachedVoices = [];
@@ -130,8 +133,44 @@
     osc.stop(now + duration + 0.02);
   }
 
+  async function setCustomMusic(dataUrl) {
+    customMusicDataUrl = dataUrl || null;
+    customMusicBuffer = null;
+    if (!customMusicDataUrl) return false;
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    try {
+      const resp = await fetch(customMusicDataUrl);
+      const arr = await resp.arrayBuffer();
+      customMusicBuffer = await ctx.decodeAudioData(arr);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function startMusic(trackName) {
     stopMusic();
+    if (trackName === "custom" && customMusicDataUrl) {
+      const ctx = ensureContext();
+      if (!ctx || !masterGain) return;
+      const playBuf = (buf) => {
+        if (!buf || !masterGain) return;
+        stopMusic();
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(masterGain);
+        src.start(0);
+        customMusicSource = src;
+      };
+      if (customMusicBuffer) {
+        playBuf(customMusicBuffer);
+      } else {
+        setCustomMusic(customMusicDataUrl).then((ok) => { if (ok) playBuf(customMusicBuffer); });
+      }
+      return;
+    }
     const track = TRACKS[trackName];
     if (!track) return;
     ensureContext();
@@ -154,6 +193,10 @@
     if (musicTimer) {
       clearInterval(musicTimer);
       musicTimer = null;
+    }
+    if (customMusicSource) {
+      try { customMusicSource.stop(); } catch (_) {}
+      customMusicSource = null;
     }
   }
 
@@ -290,6 +333,7 @@
 
   global.CartoonAudio = {
     unlockAudio,
+    setCustomMusic,
     startMusic,
     stopMusic,
     playSfx,
