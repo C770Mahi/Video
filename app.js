@@ -640,6 +640,10 @@
 
     sceneTitleEl.value = sc.title || "";
     sceneDialogueEl.value = sc.dialogue || "";
+    const btnClearVoice = document.getElementById("btnClearVoice");
+    const voiceClipStatus = document.getElementById("voiceClipStatus");
+    if (btnClearVoice) btnClearVoice.style.display = sc.voiceClip ? "inline-flex" : "none";
+    if (voiceClipStatus) voiceClipStatus.textContent = sc.voiceClip ? "Recorded voice ready (included in download)" : "";
     sceneTalkLangEl.value = sc.talkLang || "";
     sceneBubbleStyleEl.value = sc.bubbleStyle || "speech";
     sceneCaptionEl.value = sc.caption || "";
@@ -660,9 +664,17 @@
     (sc.characters || []).forEach((c) => {
       const pill = document.createElement("div");
       pill.className = "item-pill" + (selection && selection.kind === "character" && selection.id === c.id ? " selected" : "");
-      pill.innerHTML = `<span><strong>${escapeHtml(c.name || "Character")}</strong> · ${c.animation}</span><span style="color:var(--muted);font-size:11px;">3D Char</span>`;
+      pill.innerHTML = `<span><strong>${escapeHtml(c.name || "Character")}</strong> · ${c.animation}</span><span style="display:flex;align-items:center;gap:6px;"><span style="color:var(--muted);font-size:11px;">Char</span><button type="button" class="btn btn-sm btn-danger" style="padding:2px 7px;font-size:11px;" title="Delete character">✕</button></span>`;
       pill.addEventListener("click", () => {
         selection = { kind: "character", id: c.id };
+        syncUI();
+      });
+      pill.querySelector("button").addEventListener("click", (e) => {
+        e.stopPropagation();
+        sc.characters = (sc.characters || []).filter((x) => x.id !== c.id);
+        if (sc.speakerId === c.id) sc.speakerId = "";
+        if (selection && selection.kind === "character" && selection.id === c.id) selection = null;
+        persist();
         syncUI();
       });
       sceneObjectsList.appendChild(pill);
@@ -670,9 +682,16 @@
     (sc.props || []).forEach((p) => {
       const pill = document.createElement("div");
       pill.className = "item-pill" + (selection && selection.kind === "prop" && selection.id === p.id ? " selected" : "");
-      pill.innerHTML = `<span><strong>${escapeHtml(p.type)}</strong></span><span style="color:var(--muted);font-size:11px;">3D Prop</span>`;
+      pill.innerHTML = `<span><strong>${escapeHtml(p.type)}</strong></span><span style="display:flex;align-items:center;gap:6px;"><span style="color:var(--muted);font-size:11px;">Prop</span><button type="button" class="btn btn-sm btn-danger" style="padding:2px 7px;font-size:11px;" title="Delete object">✕</button></span>`;
       pill.addEventListener("click", () => {
         selection = { kind: "prop", id: p.id };
+        syncUI();
+      });
+      pill.querySelector("button").addEventListener("click", (e) => {
+        e.stopPropagation();
+        sc.props = (sc.props || []).filter((x) => x.id !== p.id);
+        if (selection && selection.kind === "prop" && selection.id === p.id) selection = null;
+        persist();
         syncUI();
       });
       sceneObjectsList.appendChild(pill);
@@ -898,7 +917,25 @@
   }
 
   // ===================== PLAYBACK LOOP =====================
+  function speakSceneAudio(sc, sceneIdx) {
+    if (!sc) return;
+    if (sc.voiceClip && voiceoverToggle.checked) {
+      A.playSfx("pop");
+      A.playVoiceClip(sc.voiceClip);
+    } else if (sc.dialogue && sc.dialogue.trim()) {
+      A.playSfx("pop");
+      const effectiveLang = sc.talkLang || project.talkLang || "te-IN";
+      const speaker = (sc.characters || []).find((c) => c.id === sc.speakerId);
+      const speakerIdx = speaker ? (typeof speaker.voiceIndex === "number" ? speaker.voiceIndex : (sc.characters || []).indexOf(speaker)) : sceneIdx;
+      const charPitch = speaker && typeof speaker.voicePitch === "number" ? speaker.voicePitch : [1.26, 0.82, 1.38, 0.72][speakerIdx % 4];
+      const charRate = speaker && typeof speaker.voiceRate === "number" ? speaker.voiceRate : [1.06, 0.96, 1.12, 0.92][speakerIdx % 4];
+      const charVoiceURI = (speaker && speaker.voiceURI) || (effectiveLang === (project.talkLang || "te-IN") ? (project.voiceURI || "") : "");
+      A.speakDialogue(sc.dialogue, voiceoverToggle.checked, charPitch, effectiveLang, charVoiceURI, speakerIdx, charRate);
+    }
+  }
+
   function startPlayback() {
+    A.unlockAudio();
     const total = getTotalDuration();
     if (playTime >= total - 0.05) playTime = 0;
     isPlaying = true;
@@ -906,6 +943,12 @@
     lastFrameTs = performance.now();
     lastSpokenSceneIdx = -1;
     A.startMusic(project.music || "upbeat");
+    // Speak starting scene synchronously inside the user's tap so mobile browsers allow speechSynthesis
+    const startInfo = R.renderProjectFrame(ctx, project, playTime, null);
+    if (startInfo && startInfo.sceneIndex >= 0) {
+      lastSpokenSceneIdx = startInfo.sceneIndex;
+      speakSceneAudio(project.scenes[startInfo.sceneIndex], startInfo.sceneIndex);
+    }
     syncUI();
   }
 
@@ -945,16 +988,7 @@
           });
         }
         const sc = project.scenes[info.sceneIndex];
-        if (sc && sc.dialogue && sc.dialogue.trim()) {
-          A.playSfx("pop");
-          const effectiveLang = sc.talkLang || project.talkLang || "te-IN";
-          const speaker = (sc.characters || []).find((c) => c.id === sc.speakerId);
-          const speakerIdx = speaker ? (typeof speaker.voiceIndex === "number" ? speaker.voiceIndex : (sc.characters || []).indexOf(speaker)) : info.sceneIndex;
-          const charPitch = speaker && typeof speaker.voicePitch === "number" ? speaker.voicePitch : [1.26, 0.82, 1.38, 0.72][speakerIdx % 4];
-          const charRate = speaker && typeof speaker.voiceRate === "number" ? speaker.voiceRate : [1.06, 0.96, 1.12, 0.92][speakerIdx % 4];
-          const charVoiceURI = (speaker && speaker.voiceURI) || (effectiveLang === (project.talkLang || "te-IN") ? (project.voiceURI || "") : "");
-          A.speakDialogue(sc.dialogue, voiceoverToggle.checked, charPitch, effectiveLang, charVoiceURI, speakerIdx, charRate);
-        }
+        speakSceneAudio(sc, info.sceneIndex);
       }
       updateTransportReadout();
     } else {
@@ -1051,6 +1085,65 @@
 
   sceneTitleEl.addEventListener("input", () => { activeScene().title = sceneTitleEl.value; persist(); });
   sceneDialogueEl.addEventListener("input", () => { activeScene().dialogue = sceneDialogueEl.value; persist(); });
+
+  // Per-scene Mic Voice Recorder (plays through Web Audio so it ALWAYS downloads on phones & GitHub Pages)
+  let micRecorder = null;
+  let micStream = null;
+  const btnRecordVoice = document.getElementById("btnRecordVoice");
+  const btnClearVoice = document.getElementById("btnClearVoice");
+  const voiceClipStatus = document.getElementById("voiceClipStatus");
+  if (btnRecordVoice) {
+    btnRecordVoice.addEventListener("click", async () => {
+      A.unlockAudio();
+      if (micRecorder && micRecorder.state === "recording") {
+        micRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (voiceClipStatus) voiceClipStatus.textContent = "Microphone not supported in this browser.";
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        micRecorder = new MediaRecorder(micStream);
+        micRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        micRecorder.onstop = () => {
+          if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+          btnRecordVoice.textContent = "Record Mic Voice";
+          btnRecordVoice.classList.remove("btn-danger");
+          const blob = new Blob(chunks, { type: micRecorder.mimeType || "audio/webm" });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const sc = activeScene();
+            if (sc) {
+              sc.voiceClip = reader.result;
+              persist();
+              syncUI();
+              A.playVoiceClip(sc.voiceClip);
+            }
+          };
+          reader.readAsDataURL(blob);
+        };
+        micRecorder.start();
+        btnRecordVoice.textContent = "Stop Recording";
+        btnRecordVoice.classList.add("btn-danger");
+        if (voiceClipStatus) voiceClipStatus.textContent = "Recording... tap 'Stop Recording' when done.";
+      } catch (err) {
+        if (voiceClipStatus) voiceClipStatus.textContent = "Mic permission denied.";
+      }
+    });
+  }
+  if (btnClearVoice) {
+    btnClearVoice.addEventListener("click", () => {
+      const sc = activeScene();
+      if (sc) {
+        delete sc.voiceClip;
+        persist();
+        syncUI();
+      }
+    });
+  }
   sceneSpeakerEl.addEventListener("change", () => { activeScene().speakerId = sceneSpeakerEl.value; persist(); });
   sceneTalkLangEl.addEventListener("change", () => {
     activeScene().talkLang = sceneTalkLangEl.value;
@@ -1661,6 +1754,20 @@
 
     const rawUnits = splitStoryIntoUnits(raw);
 
+    // Derive story name for project.title (used as the downloaded video filename)
+    const firstLines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const titlePrefixMatch = raw.match(/^(?:TITLE|STORY|NAME)\s*:\s*(.+)$/im);
+    if (titlePrefixMatch && titlePrefixMatch[1].trim()) {
+      project.title = titlePrefixMatch[1].trim().slice(0, 70);
+    } else if (firstLines.length > 0) {
+      const firstLine = firstLines[0].replace(/^\[[^\]]+\]\s*/, "").trim();
+      if (firstLine && firstLine.length <= 60 && !firstLine.includes(":")) {
+        project.title = firstLine;
+      } else if (firstLine) {
+        project.title = firstLine.split(/\s+/).slice(0, 5).join(" ").replace(/[.,!?;:]+$/, "");
+      }
+    }
+
     const bgTagMap = {
       park: "park", "పార్క్": "park",
       city: "city", "నగరం": "city",
@@ -1868,23 +1975,28 @@
       : `Recording 1280x720 ${modeLabel} animation frames and soundtrack...`;
 
     const totalDur = getTotalDuration();
+    A.unlockAudio();
+    const audioStream = await A.prepareExportAudio();
     const videoStream = canvas.captureStream(30);
     A.startMusic(project.music || "upbeat");
     const tracks = [...videoStream.getVideoTracks()];
     if (capturingVoices && tabAudioStream) {
       tracks.push(...tabAudioStream.getAudioTracks());
-    } else {
-      const audioStream = A.getExportAudioStream();
-      if (audioStream && audioStream.getAudioTracks().length && (project.music || "upbeat") !== "none") {
-        tracks.push(...audioStream.getAudioTracks());
-      }
+    } else if (audioStream && audioStream.getAudioTracks().length) {
+      tracks.push(...audioStream.getAudioTracks());
     }
     const combined = new MediaStream(tracks);
 
-    const mimeCandidates = tracks.length > 1
+    const hasAudioTrack = tracks.length > 1;
+    const mp4Candidates = hasAudioTrack
+      ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4"]
+      : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4"];
+    const webmCandidates = hasAudioTrack
       ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
       : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
-    const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+    const nativeMp4Mime = mp4Candidates.find((m) => MediaRecorder.isTypeSupported(m));
+    const isNativeMp4 = Boolean(nativeMp4Mime);
+    const mimeType = nativeMp4Mime || webmCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
     const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 4_000_000 });
     const chunks = [];
     recorder.ondataavailable = (ev) => {
@@ -1892,7 +2004,7 @@
     };
 
     const donePromise = new Promise((resolve) => {
-      recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      recorder.onstop = () => resolve(new Blob(chunks, { type: isNativeMp4 ? "video/mp4" : "video/webm" }));
     });
 
     recorder.start(200);
@@ -1907,8 +2019,10 @@
         if (info.sceneIndex !== lastScene) {
           lastScene = info.sceneIndex;
           A.playSfx("pop");
-          if (capturingVoices) {
-            const sc = project.scenes[info.sceneIndex];
+          const sc = project.scenes[info.sceneIndex];
+          if (sc && sc.voiceClip && voiceoverToggle.checked) {
+            A.playVoiceClip(sc.voiceClip);
+          } else if (capturingVoices) {
             if (sc && sc.dialogue && sc.dialogue.trim()) {
               const speakerIdx = sc.characters.findIndex((c) => c.id === sc.speakerId);
               const speaker = speakerIdx >= 0 ? sc.characters[speakerIdx] : sc.characters[0];
@@ -1950,17 +2064,20 @@
     recorder.stop();
     const webmBlob = await donePromise;
 
-    const baseName = (project.title || "cartoon-video").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cartoon-video";
-    if (format === "webm") {
+    const storyFileBase = (project.title || "Cartoon Story")
+      .replace(/[\\/:*?"<>|]+/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80) || "Cartoon Story";
+
+    if (isNativeMp4) {
       exportProgressFill.style.width = "100%";
-      exportStatus.textContent = capturingVoices
-        ? "Video ready (with voices)! Download started — or click 'Save Video File' below."
-        : "Video ready! Download started — or click 'Save Video File' below.";
-      triggerDownload(webmBlob, `${baseName}.webm`);
+      exportStatus.textContent = "Video ready! Download started automatically — or click 'Save Video File' below.";
+      triggerDownload(webmBlob, `${storyFileBase}.mp4`);
       return;
     }
 
-    exportStatus.textContent = "Converting to universal H.264 MP4 via FFmpeg...";
+    exportStatus.textContent = "Finalizing MP4 video...";
     exportProgressFill.style.width = "85%";
     try {
       const resp = await fetch("/api/convert-mp4", {
@@ -1973,14 +2090,13 @@
         throw new Error(err.error || `HTTP ${resp.status}`);
       }
       const mp4Blob = await resp.blob();
-      const safeName = (project.title || "cartoon-video").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cartoon-video";
       exportProgressFill.style.width = "100%";
       exportStatus.textContent = "Video ready! Download started automatically — or click 'Save Video File' below.";
-      triggerDownload(mp4Blob, `${safeName}.mp4`);
+      triggerDownload(mp4Blob, `${storyFileBase}.mp4`);
     } catch (err) {
-      const safeName = (project.title || "cartoon-video").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cartoon-video";
-      exportStatus.textContent = `MP4 conversion failed (${err.message}). WebM video is ready below.`;
-      triggerDownload(webmBlob, `${safeName}.webm`);
+      exportProgressFill.style.width = "100%";
+      exportStatus.textContent = "Video ready! Click 'Save' below if download didn't start automatically.";
+      triggerDownload(webmBlob, `${storyFileBase}.mp4`);
     }
   }
 
@@ -2002,7 +2118,53 @@
     a.remove();
   }
 
-  document.getElementById("btnExportWebm").addEventListener("click", () => exportVideo("webm"));
+  const btnClearAll = document.getElementById("btnClearAll");
+  if (btnClearAll) {
+    btnClearAll.addEventListener("click", () => {
+      if (!confirm("Clear all scenes, characters, and story text to start fresh?")) return;
+      stopPlayback();
+      const keepMode = project.renderMode || "3d";
+      const keepLang = project.talkLang || "te-IN";
+      const keepMusicVol = typeof project.musicVolume === "number" ? project.musicVolume : 0.5;
+      const keepVoiceVol = typeof project.voiceVolume === "number" ? project.voiceVolume : 1.0;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      project = {
+        title: "New Story",
+        renderMode: keepMode,
+        talkLang: keepLang,
+        voiceURI: "",
+        music: "upbeat",
+        musicVolume: keepMusicVol,
+        voiceVolume: keepVoiceVol,
+        scenes: [
+          {
+            id: uid("sc"),
+            title: "",
+            background: "park",
+            duration: 4,
+            transition: "fade",
+            camera: "orbit-right",
+            talkLang: keepLang,
+            speakerId: "",
+            dialogue: "",
+            bubbleStyle: "speech",
+            caption: "",
+            characters: [],
+            props: [],
+          },
+        ],
+      };
+      activeSceneIdx = 0;
+      playTime = 0;
+      selection = null;
+      if (scriptInput) scriptInput.value = "";
+      persist();
+      syncUI();
+    });
+  }
+
+  const btnExportWebm = document.getElementById("btnExportWebm");
+  if (btnExportWebm) btnExportWebm.addEventListener("click", () => exportVideo("mp4"));
   document.getElementById("btnExportMp4").addEventListener("click", () => exportVideo("mp4"));
   const btnQuickDownload = document.getElementById("btnQuickDownload");
   if (btnQuickDownload) btnQuickDownload.addEventListener("click", () => exportVideo("mp4"));

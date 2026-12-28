@@ -2,11 +2,25 @@
 (function (global) {
   let audioCtx = null;
   let masterGain = null;
+  let voiceGain = null;
   let destNode = null;
   let musicTimer = null;
   let musicStep = 0;
   let musicVolume = 0.5;
   let voiceVolume = 1.0;
+  let speechUnlocked = false;
+  let activeVoiceSource = null;
+  let currentUtterance = null;
+  let speakTimer = null;
+  let cachedVoices = [];
+
+  if ("speechSynthesis" in window) {
+    const refreshVoices = () => {
+      try { cachedVoices = window.speechSynthesis.getVoices() || []; } catch (_) {}
+    };
+    refreshVoices();
+    try { window.speechSynthesis.onvoiceschanged = refreshVoices; } catch (_) {}
+  }
 
   function setMusicVolume(v) {
     musicVolume = Math.max(0, Math.min(1, Number(v)));
@@ -17,6 +31,9 @@
 
   function setVoiceVolume(v) {
     voiceVolume = Math.max(0, Math.min(1, Number(v)));
+    if (voiceGain && audioCtx) {
+      voiceGain.gain.setTargetAtTime(voiceVolume, audioCtx.currentTime, 0.02);
+    }
   }
 
   const TRACKS = {
@@ -54,15 +71,47 @@
       audioCtx = new AC();
       masterGain = audioCtx.createGain();
       masterGain.gain.value = musicVolume * 0.5;
+      voiceGain = audioCtx.createGain();
+      voiceGain.gain.value = voiceVolume;
       destNode = audioCtx.createMediaStreamDestination();
       masterGain.connect(audioCtx.destination);
       masterGain.connect(destNode);
+      voiceGain.connect(audioCtx.destination);
+      voiceGain.connect(destNode);
     }
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   }
+
+  function unlockAudio() {
+    const ctx = ensureContext();
+    if (ctx) {
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      try {
+        const buf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (_) {}
+    }
+    if (!speechUnlocked && "speechSynthesis" in window) {
+      try {
+        cachedVoices = window.speechSynthesis.getVoices() || cachedVoices;
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        speechUnlocked = true;
+      } catch (_) {}
+    }
+  }
+
+  // Automatically unlock mobile audio on the user's first tap
+  ["touchstart", "pointerdown", "click"].forEach((evt) => {
+    window.addEventListener(evt, unlockAudio, { once: true, passive: true });
+  });
 
   function playNote(freq, duration, type, volume, startDelay = 0) {
     const ctx = ensureContext();
@@ -132,15 +181,16 @@
 
   function getVoicesForLang(langCode) {
     if (!("speechSynthesis" in window)) return [];
-    const all = window.speechSynthesis.getVoices() || [];
+    const all = window.speechSynthesis.getVoices() || cachedVoices || [];
     const prefix = (langCode || "en").slice(0, 2).toLowerCase();
-    return all.filter((v) => (v.lang || "").toLowerCase().startsWith(prefix));
+    return all.filter((v) => (v.lang || "").replace("_", "-").toLowerCase().startsWith(prefix));
   }
 
   function speakDialogue(text, enabled, pitch = 1.0, preferredLang = "te-IN", voiceURI = "", voiceIndex = -1, rate = null) {
     if (!enabled || !text || !("speechSynthesis" in window)) return;
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      if (speakTimer) { clearTimeout(speakTimer); speakTimer = null; }
       const hasTelugu = /[\u0C00-\u0C7F]/.test(text);
       const targetLang =
         preferredLang === "te" || preferredLang === "te-IN"
@@ -154,34 +204,81 @@
       utter.lang = targetLang;
       utter.rate = typeof rate === "number" ? rate : (targetLang === "te-IN" ? 0.98 : 1.04);
       utter.pitch = pitch;
-      utter.volume = voiceVolume;
+      utter.volume = Math.max(0.05, voiceVolume);
 
-      const voices = window.speechSynthesis.getVoices() || [];
+      const voices = synth.getVoices() || cachedVoices || [];
       let chosen = null;
       if (voiceURI) {
         chosen = voices.find((v) => v.voiceURI === voiceURI);
       }
       if (!chosen) {
         const prefix = targetLang.slice(0, 2).toLowerCase();
-        const matching = voices.filter((v) => (v.lang || "").toLowerCase().startsWith(prefix));
+        const matching = voices.filter((v) => (v.lang || "").replace("_", "-").toLowerCase().startsWith(prefix));
         if (matching.length > 0) {
           if (typeof voiceIndex === "number" && voiceIndex >= 0) {
             chosen = matching[voiceIndex % matching.length];
           } else {
-            chosen = matching.find((v) => (v.lang || "").toLowerCase() === targetLang.toLowerCase()) || matching[0];
+            chosen = matching.find((v) => (v.lang || "").replace("_", "-").toLowerCase() === targetLang.toLowerCase()) || matching[0];
           }
         }
       }
       if (chosen) utter.voice = chosen;
 
-      window.speechSynthesis.speak(utter);
+      currentUtterance = utter;
+      const doSpeak = () => {
+        try {
+          if (synth.paused) synth.resume();
+          synth.speak(utter);
+        } catch (_) {}
+      };
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        speakTimer = setTimeout(doSpeak, 60);
+      } else {
+        doSpeak();
+      }
+    } catch (_) {}
+  }
+
+  function stopVoiceClip() {
+    if (activeVoiceSource) {
+      try { activeVoiceSource.stop(); } catch (_) {}
+      activeVoiceSource = null;
+    }
+  }
+
+  async function playVoiceClip(dataUrl) {
+    if (!dataUrl) return;
+    stopVoiceClip();
+    const ctx = ensureContext();
+    if (!ctx || !voiceGain) return;
+    try {
+      if (ctx.state === "suspended") await ctx.resume();
+      const resp = await fetch(dataUrl);
+      const arr = await resp.arrayBuffer();
+      const audioBuf = await ctx.decodeAudioData(arr);
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(voiceGain);
+      src.start(0);
+      activeVoiceSource = src;
     } catch (_) {}
   }
 
   function stopSpeech() {
+    stopVoiceClip();
     try {
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     } catch (_) {}
+  }
+
+  async function prepareExportAudio() {
+    const ctx = ensureContext();
+    if (!ctx) return null;
+    if (ctx.state === "suspended") {
+      try { await ctx.resume(); } catch (_) {}
+    }
+    return destNode ? destNode.stream : null;
   }
 
   function getExportAudioStream() {
@@ -191,12 +288,16 @@
   }
 
   global.CartoonAudio = {
+    unlockAudio,
     startMusic,
     stopMusic,
     playSfx,
     getVoicesForLang,
     speakDialogue,
+    playVoiceClip,
+    stopVoiceClip,
     stopSpeech,
+    prepareExportAudio,
     getExportAudioStream,
     setMusicVolume,
     setVoiceVolume,

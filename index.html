@@ -25,12 +25,12 @@
           <button id="btnTalkEn" class="mode-btn" type="button">English</button>
         </div>
         <button id="btnScriptModal" class="btn btn-accent">Story to Cartoon</button>
+        <button id="btnClearAll" class="btn btn-danger" type="button">Clear All</button>
         <button id="btnTemplates" class="btn">Templates</button>
         <button id="btnSaveJson" class="btn">Save JSON</button>
         <button id="btnLoadJson" class="btn">Load JSON</button>
         <input id="jsonFileInput" type="file" accept="application/json" hidden />
-        <button id="btnExportWebm" class="btn">Download WebM</button>
-        <button id="btnExportMp4" class="btn btn-primary">Download MP4</button>
+        <button id="btnExportMp4" class="btn btn-primary">Download Video</button>
       </div>
     </header>
 
@@ -153,6 +153,14 @@
           </div>
         </div>
         <div class="field">
+          <label>Scene Voice Recording (Included in Downloaded Video)</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="btnRecordVoice" class="btn btn-sm" type="button" style="flex:1;">Record Mic Voice</button>
+            <button id="btnClearVoice" class="btn btn-sm btn-danger" type="button" style="display:none;">Clear</button>
+          </div>
+          <span id="voiceClipStatus" style="font-size:11px;color:var(--muted);"></span>
+        </div>
+        <div class="field">
           <label for="sceneCaption">Subtitle / Lower Caption</label>
           <input id="sceneCaption" type="text" placeholder="Optional bottom caption..." />
         </div>
@@ -258,7 +266,7 @@ Later in space, King Max celebrated with a golden trophy: "విజయం మ�
 
   <script src="./renderer.js?v=7"></script>
   <script src="./renderer3d.js?v=7"></script>
-  <script src="./audio.js?v=11"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./audio.js?v=13"></script>
+  <script src="./app.js?v=17"></script>
 </body>
 </html>
