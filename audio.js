@@ -278,6 +278,7 @@
     if (ctx.state === "suspended") {
       try { await ctx.resume(); } catch (_) {}
     }
+    if (ctx.state !== "running") return null;
     return destNode ? destNode.stream : null;
   }
 

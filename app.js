@@ -1980,23 +1980,24 @@
     const videoStream = canvas.captureStream(30);
     A.startMusic(project.music || "upbeat");
     const tracks = [...videoStream.getVideoTracks()];
-    if (capturingVoices && tabAudioStream) {
+    if (capturingVoices && tabAudioStream && tabAudioStream.getAudioTracks().length) {
       tracks.push(...tabAudioStream.getAudioTracks());
-    } else if (audioStream && audioStream.getAudioTracks().length) {
+    } else if (audioStream && audioStream.getAudioTracks().length && (project.music || "upbeat") !== "none") {
       tracks.push(...audioStream.getAudioTracks());
     }
     const combined = new MediaStream(tracks);
 
     const hasAudioTrack = tracks.length > 1;
-    const mp4Candidates = hasAudioTrack
-      ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4"]
-      : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4"];
+    // Only use native MP4 if the browser truly supports H.264 (avc1) — never bare "video/mp4" (Chrome puts unplayable VP9 inside it!)
+    const h264Mp4Candidates = hasAudioTrack
+      ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a"]
+      : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1"];
     const webmCandidates = hasAudioTrack
       ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
       : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
-    const nativeMp4Mime = mp4Candidates.find((m) => MediaRecorder.isTypeSupported(m));
-    const isNativeMp4 = Boolean(nativeMp4Mime);
-    const mimeType = nativeMp4Mime || webmCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+    const nativeH264Mime = h264Mp4Candidates.find((m) => MediaRecorder.isTypeSupported(m));
+    const isNativeMp4 = Boolean(nativeH264Mime);
+    const mimeType = nativeH264Mime || webmCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
     const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 4_000_000 });
     const chunks = [];
     recorder.ondataavailable = (ev) => {
@@ -2095,8 +2096,8 @@
       triggerDownload(mp4Blob, `${storyFileBase}.mp4`);
     } catch (err) {
       exportProgressFill.style.width = "100%";
-      exportStatus.textContent = "Video ready! Click 'Save' below if download didn't start automatically.";
-      triggerDownload(webmBlob, `${storyFileBase}.mp4`);
+      exportStatus.textContent = "Video ready! (Saved as .webm because no MP4 server is running on GitHub Pages.)";
+      triggerDownload(webmBlob, `${storyFileBase}.webm`);
     }
   }
 
