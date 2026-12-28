@@ -16,7 +16,7 @@
     { id: "livingroom", name: "Living Room" },
   ];
 
-  const SPECIES = ["human", "rabbit", "monkey", "elephant", "parrot", "lion", "tiger", "dog", "cat", "bear", "fox", "deer"];
+  const SPECIES = ["human", "rabbit", "monkey", "elephant", "parrot", "lion", "tiger", "dog", "cat", "bear", "fox", "deer", "squirrel"];
   const EXPRESSIONS = ["happy", "excited", "surprised", "thinking", "cool", "wink", "sad", "angry"];
   const ANIMATIONS = ["idle", "talk", "wave", "walk", "run", "jump", "dance", "laugh", "sit", "fly", "point", "celebrate", "cycle", "highfive"];
   const HAIR_STYLES = ["short", "spiky", "long", "curly", "bob", "bun", "bald", "cap", "hat", "crown"];
@@ -38,7 +38,7 @@
     { id: "boat", name: "Boat" },
   ];
   const TRANSITIONS = ["fade", "slide", "zoom", "iris", "cut"];
-  const CAMERA_MODES = ["orbit-right", "orbit-left", "static", "zoom-in", "zoom-out", "pan-left", "pan-right", "high-angle"];
+  const CAMERA_MODES = ["orbit-right", "orbit-left", "static", "zoom-in", "zoom-out", "pan-left", "pan-right", "high-angle", "close-up"];
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -288,21 +288,23 @@
       vec3 L = normalize(uLightDir);
       vec3 V = normalize(uEyePos - vWorldPos);
       float ndl = max(dot(N, L), 0.0);
-      // Stylized 3D Pixar/Toon smooth band shading + studio fill light
-      float toon = mix(ndl, smoothstep(0.06, 0.28, ndl) * 0.42 + smoothstep(0.45, 0.68, ndl) * 0.58, 0.42);
-      float fill = max(dot(N, normalize(vec3(-L.x, 0.35, 0.6))), 0.0) * 0.22;
-      // Hemisphere ambient (bright warm sky + soft bounce)
+      // Soft Pixar-inspired wrap-diffuse + warm subsurface glow + studio fill light
+      float wrap = clamp(dot(N, L) * 0.55 + 0.45, 0.0, 1.0);
+      float fill = max(dot(N, normalize(vec3(-L.x, 0.4, 0.65))), 0.0) * 0.28;
+      // Soft hemisphere ambient (warm studio sky + peach bounce)
       float hemi = N.y * 0.5 + 0.5;
-      vec3 ambient = mix(vec3(0.32, 0.34, 0.44), vec3(0.62, 0.65, 0.72), hemi);
-      // Crisp specular highlight for 3D animated film sheen
+      vec3 ambient = mix(vec3(0.38, 0.34, 0.40), vec3(0.68, 0.68, 0.74), hemi);
+      // Warm subsurface scatter on curved edges
+      float sss = pow(1.0 - max(dot(N, V), 0.0), 1.8) * 0.14;
+      // Crisp specular highlight for animated film sheen
       vec3 H = normalize(L + V);
-      float spec = pow(max(dot(N, H), 0.0), uShininess) * 0.42;
-      // 3D Fresnel Rim Light
-      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5) * 0.30;
-      vec3 col = uColor * (ambient + toon * 0.88 + fill + uEmissive) + vec3(spec) + vec3(rim * 0.95, rim * 0.98, rim);
+      float spec = pow(max(dot(N, H), 0.0), uShininess) * 0.46;
+      // Soft studio Fresnel Rim Light
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6) * 0.28;
+      vec3 col = uColor * (ambient + wrap * 0.82 + fill + uEmissive) + uColor * vec3(1.0, 0.78, 0.68) * sss + vec3(spec) + vec3(rim * 0.98, rim * 0.96, rim);
       // Subtle atmospheric depth fog only on distant background
       float dist = length(uEyePos - vWorldPos);
-      float fogF = clamp((dist - 18.0) / 30.0, 0.0, 0.48);
+      float fogF = clamp((dist - 20.0) / 32.0, 0.0, 0.42);
       col = mix(col, uFogColor, fogF);
       gl_FragColor = vec4(col, uAlpha);
     }
@@ -645,81 +647,81 @@
     const rotYDeg = typeof char.rotY === "number" ? char.rotY : (char.flip ? -24 : 24);
     const rotY = (rotYDeg * Math.PI) / 180;
 
-    let bodyBounce = Math.sin(t * 3.4) * 0.035;
-    let headBob = Math.sin(t * 3.4 + 0.5) * 0.03;
-    let lArmX = 0, lArmZ = 0.25, rArmX = 0, rArmZ = -0.25;
+    let bodyBounce = 0;
+    let headBob = Math.sin(t * 2.2) * 0.012;
+    let lArmX = 0, lArmZ = 0.22, rArmX = 0, rArmZ = -0.22;
     let lLegX = 0, rLegX = 0;
     let jumpY = 0;
     let twistY = 0;
     let headTiltZ = 0;
 
     if (anim === "talk" || isSpeaking) {
-      lArmX = -0.45 + Math.sin(t * 7) * 0.28;
-      rArmX = -0.55 + Math.cos(t * 6.5) * 0.3;
-      headBob = Math.sin(t * 8) * 0.04;
+      lArmX = -0.32 + Math.sin(t * 4.5) * 0.14;
+      rArmX = -0.38 + Math.cos(t * 4.2) * 0.16;
+      headBob = Math.sin(t * 5) * 0.018;
     }
     if (anim === "wave") {
-      rArmZ = -2.45 + Math.sin(t * 10) * 0.35;
-      rArmX = -0.3;
+      rArmZ = -2.35 + Math.sin(t * 6.5) * 0.25;
+      rArmX = -0.25;
     } else if (anim === "walk") {
-      const cyc = t * 8;
-      lLegX = Math.sin(cyc) * 0.55;
-      rLegX = -Math.sin(cyc) * 0.55;
-      lArmX = -Math.sin(cyc) * 0.55;
-      rArmX = Math.sin(cyc) * 0.55;
-      bodyBounce = Math.abs(Math.sin(cyc)) * 0.1;
+      const cyc = t * 5.2;
+      lLegX = Math.sin(cyc) * 0.35;
+      rLegX = -Math.sin(cyc) * 0.35;
+      lArmX = -Math.sin(cyc) * 0.32;
+      rArmX = Math.sin(cyc) * 0.32;
+      bodyBounce = 0;
     } else if (anim === "jump") {
-      const cyc = Math.abs(Math.sin(t * 5.2));
-      jumpY = cyc * 0.85;
-      lArmZ = 0.8 + cyc * 1.4;
-      rArmZ = -0.8 - cyc * 1.4;
+      const cyc = Math.abs(Math.sin(t * 4.5));
+      jumpY = cyc * 0.55;
+      lArmZ = 0.7 + cyc * 1.1;
+      rArmZ = -0.7 - cyc * 1.1;
     } else if (anim === "dance") {
-      const cyc = t * 7.5;
-      twistY = Math.sin(cyc) * 0.25;
-      bodyBounce = Math.abs(Math.sin(cyc)) * 0.12;
-      lArmZ = 1.2 + Math.sin(cyc) * 0.8;
-      rArmZ = -1.2 + Math.sin(cyc) * 0.8;
-      lLegX = Math.sin(cyc) * 0.25;
-      rLegX = -Math.sin(cyc) * 0.25;
+      const cyc = t * 5.0;
+      twistY = Math.sin(cyc) * 0.2;
+      bodyBounce = 0;
+      lArmZ = 1.0 + Math.sin(cyc) * 0.55;
+      rArmZ = -1.0 + Math.sin(cyc) * 0.55;
+      lLegX = Math.sin(cyc) * 0.15;
+      rLegX = -Math.sin(cyc) * 0.15;
     } else if (anim === "point") {
       rArmX = -1.45;
       rArmZ = -0.15;
     } else if (anim === "celebrate") {
-      const cyc = Math.abs(Math.sin(t * 6));
-      jumpY = cyc * 0.35;
-      lArmZ = 2.5 + Math.sin(t * 10) * 0.2;
-      rArmZ = -2.5 - Math.sin(t * 10) * 0.2;
+      jumpY = 0;
+      bodyBounce = 0;
+      lArmZ = 2.35 + Math.sin(t * 6) * 0.15;
+      rArmZ = -2.35 - Math.sin(t * 6) * 0.15;
     } else if (anim === "cycle") {
-      const cyc = t * 9;
-      bodyBounce = Math.abs(Math.sin(cyc)) * 0.05;
+      const cyc = t * 7.5;
+      bodyBounce = 0;
       jumpY = 0.28;
-      lLegX = Math.sin(cyc) * 0.65;
-      rLegX = -Math.sin(cyc) * 0.65;
+      lLegX = Math.sin(cyc) * 0.6;
+      rLegX = -Math.sin(cyc) * 0.6;
       lArmX = -0.85;
       rArmX = -0.85;
       lArmZ = 0.12;
       rArmZ = -0.12;
     } else if (anim === "highfive") {
-      const cyc = t * 7;
-      bodyBounce = Math.abs(Math.sin(cyc)) * 0.07;
-      jumpY = char.hasBicycle ? 0.28 : 0.08;
-      lLegX = char.hasBicycle ? Math.sin(cyc) * 0.55 : 0;
-      rLegX = char.hasBicycle ? -Math.sin(cyc) * 0.55 : 0;
+      const cyc = t * 6.5;
+      bodyBounce = 0;
+      jumpY = char.hasBicycle ? 0.28 : 0;
+      lLegX = char.hasBicycle ? Math.sin(cyc) * 0.5 : 0;
+      rLegX = char.hasBicycle ? -Math.sin(cyc) * 0.5 : 0;
       lArmX = char.hasBicycle ? -0.75 : 0;
-      rArmZ = -2.55 + Math.sin(t * 8) * 0.22;
+      rArmZ = -2.45 + Math.sin(t * 6) * 0.18;
       rArmX = -0.35;
     } else if (anim === "laugh") {
-      bodyBounce = Math.abs(Math.sin(t * 11)) * 0.12;
-      headTiltZ = Math.sin(t * 11) * 0.14;
-      lArmZ = 0.45 + Math.sin(t * 11) * 0.25;
-      rArmZ = -0.45 - Math.sin(t * 11) * 0.25;
+      bodyBounce = 0;
+      headTiltZ = Math.sin(t * 7) * 0.08;
+      lArmZ = 0.35 + Math.sin(t * 7) * 0.15;
+      rArmZ = -0.35 - Math.sin(t * 7) * 0.15;
     } else if (anim === "run") {
-      const cyc = t * 14;
-      bodyBounce = Math.abs(Math.sin(cyc)) * 0.18;
-      lLegX = Math.sin(cyc) * 0.85;
-      rLegX = -Math.sin(cyc) * 0.85;
-      lArmX = -Math.sin(cyc) * 0.9;
-      rArmX = Math.sin(cyc) * 0.9;
+      const cyc = t * 9.5;
+      bodyBounce = 0;
+      lLegX = Math.sin(cyc) * 0.65;
+      rLegX = -Math.sin(cyc) * 0.65;
+      lArmX = -Math.sin(cyc) * 0.65;
+      rArmX = Math.sin(cyc) * 0.65;
     } else if (anim === "sit") {
       jumpY = -0.38;
       lLegX = -1.1;
@@ -822,32 +824,43 @@
 
     function drawEye3D(ex, isRight) {
       if (isBlinking || (expr === "wink" && isRight)) {
-        pushM(); T(ex, 0.08, 0.49); S(0.2, 0.04, 0.08); drawMesh("box", "#1e293b"); popM();
+        pushM(); T(ex, 0.09, 0.50); S(0.24, 0.045, 0.08); drawMesh("sphere", "#1e293b"); popM();
       } else {
-        const es = expr === "surprised" ? 0.25 : 0.21;
-        pushM(); T(ex, 0.1, 0.46); S(es, es, es * 0.8); drawMesh("sphere", "#ffffff", { emissive: 0.15, shininess: 64 }); popM();
-        pushM(); T(ex, 0.1, 0.54); S(es * 0.52, es * 0.52, es * 0.45); drawMesh("sphere", "#0f172a", { shininess: 90 }); popM();
+        const es = expr === "surprised" ? 0.30 : 0.27;
+        // Soft dark lash rim + big glossy white sclera
+        pushM(); T(ex, 0.125, 0.455); S(es * 1.08, es * 0.92, es * 0.72); drawMesh("sphere", "#1e1b18"); popM();
+        pushM(); T(ex, 0.105, 0.465); S(es, es * 1.02, es * 0.82); drawMesh("sphere", "#ffffff", { emissive: 0.22, shininess: 90 }); popM();
+        // Warm brown iris + deep pupil + dual Pixar catchlights
+        pushM(); T(ex + (isRight ? -0.01 : 0.01), 0.10, 0.535); S(es * 0.64, es * 0.66, es * 0.45); drawMesh("sphere", "#451a03", { shininess: 120 }); popM();
+        pushM(); T(ex + (isRight ? -0.01 : 0.01), 0.10, 0.565); S(es * 0.40, es * 0.42, es * 0.32); drawMesh("sphere", "#09090b", { shininess: 128 }); popM();
+        pushM(); T(ex + 0.045, 0.145, 0.595); S(0.055, 0.055, 0.04); drawMesh("sphere", "#ffffff", { emissive: 0.95 }); popM();
+        pushM(); T(ex - 0.035, 0.065, 0.592); S(0.028, 0.028, 0.03); drawMesh("sphere", "#ffffff", { emissive: 0.85 }); popM();
       }
+      // Soft rosy Pixar cheek blush
+      pushM(); T(ex * 1.55, -0.07, 0.47); S(0.20, 0.12, 0.10); drawMesh("sphere", "#fb7185", { alpha: 0.36 }); popM();
     }
-    drawEye3D(-0.21, false);
-    drawEye3D(0.21, true);
+    drawEye3D(-0.22, false);
+    drawEye3D(0.22, true);
 
-    // 3D Eyebrows
-    const browTilt = expr === "angry" ? 0.35 : expr === "sad" ? -0.3 : 0.06;
-    pushM(); T(-0.21, 0.28, 0.47); RZ(-browTilt); S(0.22, 0.05, 0.08); drawMesh("box", hair); popM();
-    pushM(); T(0.21, 0.28, 0.47); RZ(browTilt); S(0.22, 0.05, 0.08); drawMesh("box", hair); popM();
+    // Expressive Curved 3D Eyebrows
+    const browTilt = expr === "angry" ? 0.32 : expr === "sad" ? -0.28 : 0.08;
+    pushM(); T(-0.22, 0.30, 0.48); RZ(-browTilt); S(0.24, 0.06, 0.09); drawMesh("sphere", hair); popM();
+    pushM(); T(0.22, 0.30, 0.48); RZ(browTilt); S(0.24, 0.06, 0.09); drawMesh("sphere", hair); popM();
 
-    // 3D Mouth with Lip-Sync
+    // 3D Toothy Pixar Smile & Lip-Sync Mouth
     const mouthTalking = isSpeaking || anim === "talk";
     const talkOpen = mouthTalking ? 0.08 + Math.abs(Math.sin(t * 14)) * 0.14 : 0;
     if (mouthTalking && talkOpen > 0.1) {
-      pushM(); T(0, -0.22, 0.49); S(0.24, talkOpen, 0.12); drawMesh("sphere", "#991b1b"); popM();
-    } else if (expr === "excited") {
-      pushM(); T(0, -0.22, 0.49); S(0.28, 0.16, 0.1); drawMesh("sphere", "#991b1b"); popM();
+      pushM(); T(0, -0.22, 0.49); S(0.26, talkOpen, 0.12); drawMesh("sphere", "#991b1b"); popM();
+      pushM(); T(0, -0.18, 0.52); S(0.20, 0.055, 0.06); drawMesh("sphere", "#ffffff", { emissive: 0.25 }); popM();
     } else if (expr === "surprised") {
       pushM(); T(0, -0.23, 0.50); S(0.16, 0.16, 0.1); drawMesh("sphere", "#991b1b"); popM();
+    } else if (expr === "sad" || expr === "angry") {
+      pushM(); T(0, -0.22, 0.49); S(0.22, 0.05, 0.08); drawMesh("sphere", "#7f1d1d"); popM();
     } else {
-      pushM(); T(0, -0.21, 0.49); S(0.26, 0.06, 0.08); drawMesh("box", "#991b1b"); popM();
+      // Bright friendly toothy smile!
+      pushM(); T(0, -0.21, 0.485); S(0.30, 0.12, 0.10); drawMesh("sphere", "#991b1b"); popM();
+      pushM(); T(0, -0.195, 0.515); S(0.25, 0.075, 0.07); drawMesh("sphere", "#ffffff", { emissive: 0.3, shininess: 100 }); popM();
     }
 
     // 3D Glasses / Sunglasses
@@ -931,6 +944,7 @@
       bear: { fur: "#78350f", accent: "#d6b892", belly: "#fde68a", eye: "#0f172a" },
       fox: { fur: "#ea580c", accent: "#1e293b", belly: "#ffffff", eye: "#0f172a" },
       deer: { fur: "#b45309", accent: "#fef3c7", belly: "#fef3c7", eye: "#0f172a" },
+      squirrel: { fur: "#b45309", accent: "#78350f", belly: "#f8fafc", eye: "#451a03" },
     }[sp] || { fur: "#94a3b8", accent: "#fbcfe8", belly: "#ffffff", eye: "#0f172a" };
 
     const fur = char.skinColor || defaults.fur;
@@ -999,6 +1013,12 @@
       pushM(); T(0.52, 1.06, -0.04); RZ(1.35); S(0.09, 0.30, 0.09); drawMesh("cyl", fur); popM();
       pushM(); T(0.40, 1.06, -0.02); S(0.13, 0.13, 0.13); drawMesh("sphere", fur); popM();
       popM();
+    } else if (sp === "squirrel") {
+      // Big fluffy curved squirrel tail
+      pushM(); T(0.12, 1.15, -0.45); RZ(-0.2);
+      pushM(); T(0.15, 0.25, -0.18); S(0.45, 0.85, 0.45); drawMesh("sphere", fur); popM();
+      pushM(); T(0.22, 0.78, -0.12); S(0.54, 0.65, 0.50); drawMesh("sphere", fur); popM();
+      popM();
     } else if (sp === "fox") {
       pushM(); T(0, 0.95, -0.58); RX(0.8); S(0.42, 0.95, 0.42); drawMesh("sphere", fur); popM();
       pushM(); T(0, 1.2, -0.92); S(0.32, 0.32, 0.32); drawMesh("sphere", "#ffffff"); popM();
@@ -1027,11 +1047,14 @@
     const bodySZ = sp === "elephant" ? 1.15 : 0.76;
     const torsoCol = (sp === "monkey" && shirt) ? shirt : fur;
     pushM(); T(0, 1.36, 0); S(bodySX, 1.12, bodySZ); drawMesh("sphere", torsoCol); popM();
-    if (sp === "monkey" && shirt) {
-      // Cute T-shirt collar + brown fur neck
-      pushM(); T(0, 1.88, 0.02); S(0.52, 0.14, 0.44); drawMesh("torus", "#ffffff"); popM();
-      pushM(); T(0, 1.94, 0); S(0.28, 0.24, 0.28); drawMesh("cyl", fur); popM();
-    } else if (!(sp === "monkey" && shirt)) {
+    if (sp === "monkey") {
+      // Iconic Pixar red knotted neck scarf on Monkey + brown fur neck
+      pushM(); T(0, 1.90, 0.02); RX(Math.PI / 2); S(0.62, 0.54, 0.36); drawMesh("torus", "#dc2626"); popM();
+      pushM(); T(0, 1.78, 0.34); S(0.22, 0.20, 0.20); drawMesh("sphere", "#b91c1c"); popM();
+      pushM(); T(-0.14, 1.54, 0.38); RZ(0.22); S(0.16, 0.44, 0.10); drawMesh("box", "#dc2626"); popM();
+      pushM(); T(0.14, 1.52, 0.38); RZ(-0.24); S(0.16, 0.48, 0.10); drawMesh("box", "#dc2626"); popM();
+      pushM(); T(0, 1.96, 0); S(0.28, 0.22, 0.28); drawMesh("cyl", fur); popM();
+    } else {
       pushM(); T(0, 1.32, bodySZ * 0.26); S(bodySX * 0.62, 0.76, bodySZ * 0.55); drawMesh("sphere", defaults.belly); popM();
     }
 
@@ -1091,7 +1114,7 @@
         pushM(); T(xPos, ey, -0.02); S(er, er, 0.16); drawMesh("sphere", fur); popM();
         pushM(); T(xPos, ey, 0.05); S(er * 0.64, er * 0.64, 0.12); drawMesh("sphere", sp === "monkey" ? "#fde68a" : "#fbcfe8"); popM();
       });
-    } else if (sp === "cat" || sp === "fox") {
+    } else if (sp === "cat" || sp === "fox" || sp === "squirrel") {
       [-0.36, 0.36].forEach((ex, i) => {
         pushM(); T(ex, 0.56, 0); RZ(i === 0 ? 0.22 : -0.22); S(0.34, 0.56, 0.24); drawMesh("cone", fur); popM();
         pushM(); T(ex, 0.54, 0.06); RZ(i === 0 ? 0.22 : -0.22); S(0.2, 0.36, 0.14); drawMesh("cone", "#f9a8d4"); popM();
@@ -1134,19 +1157,25 @@
       popM();
     }
 
-    // 3D Glossy Eyes with white sparkle catchlights + rosy cheeks
+    // 3D Glossy Pixar Eyes with dual white sparkle catchlights + curved eyebrows + rosy cheeks
     const eyeZ = sp === "monkey" ? 0.50 : 0.48;
     [-0.22, 0.22].forEach((ex, i) => {
       if (isBlinking || (expr === "wink" && i === 1)) {
-        pushM(); T(ex, 0.1, eyeZ + 0.05); S(0.22, 0.045, 0.08); drawMesh("box", "#1e293b"); popM();
+        pushM(); T(ex, 0.1, eyeZ + 0.05); S(0.22, 0.045, 0.08); drawMesh("sphere", "#1e293b"); popM();
       } else {
-        pushM(); T(ex, 0.12, eyeZ); S(0.26, 0.27, 0.20); drawMesh("sphere", "#ffffff", { emissive: 0.2, shininess: 80 }); popM();
-        pushM(); T(ex + (i === 0 ? 0.02 : -0.02), 0.12, eyeZ + 0.08); S(0.15, 0.15, 0.12); drawMesh("sphere", eyeCol, { shininess: 110 }); popM();
-        // Bright Pixar eye sparkle catchlight
-        pushM(); T(ex + 0.04, 0.16, eyeZ + 0.13); S(0.055, 0.055, 0.05); drawMesh("sphere", "#ffffff", { emissive: 0.9 }); popM();
+        pushM(); T(ex, 0.135, eyeZ - 0.01); S(0.285, 0.25, 0.18); drawMesh("sphere", "#1e1b18"); popM();
+        pushM(); T(ex, 0.12, eyeZ); S(0.27, 0.28, 0.20); drawMesh("sphere", "#ffffff", { emissive: 0.22, shininess: 90 }); popM();
+        pushM(); T(ex + (i === 0 ? 0.015 : -0.015), 0.115, eyeZ + 0.08); S(0.17, 0.175, 0.12); drawMesh("sphere", sp === "monkey" ? "#451a03" : eyeCol, { shininess: 120 }); popM();
+        pushM(); T(ex + (i === 0 ? 0.015 : -0.015), 0.115, eyeZ + 0.11); S(0.105, 0.11, 0.08); drawMesh("sphere", "#09090b", { shininess: 128 }); popM();
+        // Dual Pixar eye sparkle catchlights
+        pushM(); T(ex + 0.045, 0.16, eyeZ + 0.145); S(0.055, 0.055, 0.045); drawMesh("sphere", "#ffffff", { emissive: 0.95 }); popM();
+        pushM(); T(ex - 0.035, 0.08, eyeZ + 0.142); S(0.028, 0.028, 0.03); drawMesh("sphere", "#ffffff", { emissive: 0.85 }); popM();
       }
+      // Expressive animal eyebrow
+      const bTilt = expr === "angry" ? 0.28 : expr === "sad" ? -0.25 : 0.08;
+      pushM(); T(ex, 0.30, eyeZ + 0.02); RZ(i === 0 ? -bTilt : bTilt); S(0.21, 0.05, 0.08); drawMesh("sphere", sp === "rabbit" ? "#94a3b8" : fur); popM();
       // Rosy cheek blush
-      pushM(); T(ex * 1.45, -0.08, eyeZ + 0.02); S(0.16, 0.10, 0.08); drawMesh("sphere", "#f472b6", { alpha: 0.42 }); popM();
+      pushM(); T(ex * 1.48, -0.08, eyeZ + 0.02); S(0.17, 0.10, 0.08); drawMesh("sphere", "#fb7185", { alpha: 0.38 }); popM();
     });
 
     // 3D Elephant Trunk vs Monkey Nostrils/Grin vs Animal Nose & Mouth
@@ -1170,14 +1199,14 @@
       // Cute twin monkey nostrils on the tan muzzle
       pushM(); T(-0.07, -0.04, 0.66); S(0.055, 0.045, 0.05); drawMesh("sphere", "#451a03"); popM();
       pushM(); T(0.07, -0.04, 0.66); S(0.055, 0.045, 0.05); drawMesh("sphere", "#451a03"); popM();
-      // Wide playful monkey smile / talking mouth with pink tongue
+      // Wide playful Pixar toothy monkey smile / talking mouth
       if (mouthTalking && talkOpen > 0.1) {
-        pushM(); T(0, -0.22, 0.64); S(0.32, talkOpen * 1.25, 0.14); drawMesh("sphere", "#991b1b"); popM();
+        pushM(); T(0, -0.22, 0.64); S(0.34, talkOpen * 1.25, 0.14); drawMesh("sphere", "#991b1b"); popM();
+        pushM(); T(0, -0.18, 0.67); S(0.28, 0.065, 0.08); drawMesh("sphere", "#ffffff", { emissive: 0.3 }); popM();
         pushM(); T(0, -0.26, 0.68); S(0.18, 0.08, 0.08); drawMesh("sphere", "#fb7185"); popM();
       } else {
-        pushM(); T(0, -0.21, 0.65); S(0.34, 0.065, 0.08); drawMesh("sphere", "#7f1d1d"); popM();
-        pushM(); T(-0.15, -0.18, 0.64); RZ(0.5); S(0.12, 0.05, 0.07); drawMesh("sphere", "#7f1d1d"); popM();
-        pushM(); T(0.15, -0.18, 0.64); RZ(-0.5); S(0.12, 0.05, 0.07); drawMesh("sphere", "#7f1d1d"); popM();
+        pushM(); T(0, -0.21, 0.64); S(0.38, 0.13, 0.10); drawMesh("sphere", "#7f1d1d"); popM();
+        pushM(); T(0, -0.195, 0.675); S(0.32, 0.085, 0.08); drawMesh("sphere", "#ffffff", { emissive: 0.32, shininess: 100 }); popM();
       }
     } else {
       // Cute 3D Nose
@@ -1509,6 +1538,7 @@
       else if (cam === "pan-left") targetX = lerp(1.4, -1.4, p);
       else if (cam === "pan-right") targetX = lerp(-1.4, 1.4, p);
       else if (cam === "high-angle") { camY = 5.4; radius = 9.5; }
+      else if (cam === "close-up") { camY = 2.48; radius = 5.4; targetY = 2.08; }
 
       currentEye = [
         targetX + Math.sin(yaw) * radius,

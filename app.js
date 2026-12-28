@@ -98,7 +98,7 @@
       pantsColor: "#f8fafc",
       accessory: "backpack",
       expression: "happy",
-      animation: "jump",
+      animation: "idle",
       scale: 0.92,
       flip: false,
       rotY: 20,
@@ -117,8 +117,8 @@
       shirtColor: "#facc15",
       pantsColor: "#92400e",
       accessory: "none",
-      expression: "excited",
-      animation: "dance",
+      expression: "happy",
+      animation: "idle",
       scale: 0.95,
       flip: true,
       rotY: -20,
@@ -198,7 +198,7 @@
       pantsColor: "#d97706",
       accessory: "none",
       expression: "happy",
-      animation: "jump",
+      animation: "idle",
       scale: 0.95,
       flip: false,
       rotY: 20,
@@ -648,7 +648,7 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length) {
+        if (parsed && Array.isArray(parsed.scenes)) {
           return parsed;
         }
       }
@@ -745,15 +745,33 @@
 
   function syncUI() {
     const sc = activeScene();
-    if (!sc) return;
-
-    projectTitleEl.value = project.title || "Untitled 3D Cartoon";
+    projectTitleEl.value = project.title || "";
     musicSelect.value = project.music || "upbeat";
     talkLangSelect.value = project.talkLang || "te-IN";
     if (btnTalkTe) btnTalkTe.classList.toggle("active", (project.talkLang || "te-IN") === "te-IN");
     if (btnTalkEn) btnTalkEn.classList.toggle("active", project.talkLang === "en-US");
     applyVolumes();
     populateVoiceList();
+
+    if (!sc) {
+      if (timelineStrip) timelineStrip.innerHTML = '<div class="empty-hint" style="padding:12px;color:#94a3b8;">No scenes — click <b>Story to Cartoon</b> or <b>+ Add Scene</b> to start.</div>';
+      if (sceneObjectsList) sceneObjectsList.innerHTML = '<div class="empty-hint">No objects</div>';
+      if (sceneTitleEl) sceneTitleEl.value = "";
+      if (sceneDialogueEl) sceneDialogueEl.value = "";
+      if (sceneCaptionEl) sceneCaptionEl.value = "";
+      const _intro = document.getElementById("introTitleInput");
+      const _outro = document.getElementById("outroTitleInput");
+      const _filt = document.getElementById("videoFilterSelect");
+      const _weath = document.getElementById("videoWeatherSelect");
+      const _spd = document.getElementById("videoSpeedSelect");
+      if (_intro) _intro.value = "";
+      if (_outro) _outro.value = "";
+      if (_filt) _filt.value = "none";
+      if (_weath) _weath.value = "none";
+      if (_spd) _spd.value = "1";
+      updateTransportReadout();
+      return;
+    }
 
     bgGrid.querySelectorAll(".asset-chip").forEach((el) => {
       el.classList.toggle("active", el.dataset.bgId === sc.background);
@@ -1165,6 +1183,16 @@
         const localT = Math.max(0, playTime - getSceneStartTime(activeSceneIdx));
         R.renderSingleScene(ctx, sc, localT > 0.01 ? localT : 1.5, nowSec, selection);
         applyProjectPostFX(ctx, nowSec, getTotalDuration(), false);
+      } else {
+        ctx.save();
+        ctx.fillStyle = "#0b1120";
+        ctx.fillRect(0, 0, R.STAGE_W, R.STAGE_H);
+        ctx.fillStyle = "rgba(148, 163, 184, 0.7)";
+        ctx.font = "600 28px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Blank Canvas — Click 'Story to Cartoon' or '+ Add Scene'", R.STAGE_W / 2, R.STAGE_H / 2);
+        ctx.restore();
       }
     }
     requestAnimationFrame(animationLoop);
@@ -1518,6 +1546,7 @@
     ["bear", /\b(bear|teddy|panda)\b|ఎలుగుబంటి/i, { fur: "#78350f", accent: "#d6b892", pitch: 0.78, rate: 0.92 }],
     ["fox", /\b(fox|vixen)\b|నక్క/i, { fur: "#ea580c", accent: "#1e293b", pitch: 1.15, rate: 1.08 }],
     ["deer", /\b(deer|fawn|stag|reindeer)\b|జింక/i, { fur: "#b45309", accent: "#fef3c7", pitch: 1.24, rate: 1.02 }],
+    ["squirrel", /\b(squirrel|chipmunk)\b|ఉడుత/i, { fur: "#b45309", accent: "#78350f", pitch: 1.46, rate: 1.15 }],
   ];
 
   function detectAnimalSpecies(text) {
@@ -1648,24 +1677,53 @@
     return found;
   }
 
+  function detectCharacterAnimFromScript(charName, species, sceneText, isSpeaker, hasBikes, isHighFive) {
+    if (isHighFive) return "highfive";
+    if (hasBikes) return "cycle";
+    const text = sceneText || "";
+    const esc = (charName || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Find sentences specifically mentioning this character (or group pronouns like "they", "all", "everyone", "friends")
+    const sentences = text.split(/(?<=[.!?])\s+|\r?\n/).filter(Boolean);
+    const charRe = esc ? new RegExp(`\\b${esc}\\b`, "i") : null;
+    const spRe = species && species !== "human" ? new RegExp(`\\b${species}\\b`, "i") : null;
+    const relevant = sentences.filter((s) => (charRe && charRe.test(s)) || (spRe && spRe.test(s)));
+    const groupSents = sentences.filter((s) => /\b(they|all|everyone|friends|together)\b/i.test(s));
+    const check = (re) => relevant.some((s) => re.test(s)) || groupSents.some((s) => re.test(s));
+
+    if (check(/\b(fly|flies|flying|flew|soar\w*|swoop\w*)\b/i)) return "fly";
+    if (check(/\b(run|runs|running|ran|race|racing|chase|chasing|sprint\w*)\b/i)) return "run";
+    if (check(/\b(walk\w*|stroll\w*|cross\w*|step\w*|follow\w*|march\w*)\b/i)) return "walk";
+    if (check(/\b(sit|sits|sitting|sat|rest\w*)\b/i)) return "sit";
+    if (check(/\b(danc\w*|groove)\b/i)) return "dance";
+    if (check(/\b(celebrat\w*|cheer\w*|hooray|hug\w*|reunite\w*)\b/i)) return "celebrate";
+    if (check(/\b(laugh\w*|giggle\w*|chuckle\w*)\b/i)) return "laugh";
+    if (check(/\b(wav\w*|greet\w*)\b/i)) return "wave";
+    if (check(/\b(point\w*|show\w*)\b/i)) return "point";
+    // Only jump if this specific character's own sentence explicitly says jump/leap/hop (never apply to everyone!)
+    if (relevant.some((s) => /\b(jump\w*|leap\w*|hop|hops|hopping)\b/i.test(s))) return "jump";
+    return isSpeaker ? "talk" : "idle";
+  }
+
   function detectMoodAndAnim(text) {
     let expression = "happy";
-    let animation = "talk";
+    let animation = "idle";
     let bubbleStyle = "speech";
     if (/\b(celebrat\w*|won|win|victory|hooray|party|trophy)\b|విజయం|పండగ/i.test(text)) {
       expression = "excited"; animation = "celebrate";
-    } else if (/\b(jump\w*|leap\w*|hop\w*)\b|దూకు/i.test(text)) {
-      expression = "excited"; animation = "jump";
-    } else if (/\b(danc\w*|groove|music|sing\w*)\b|నృత్యం|పాట/i.test(text)) {
+    } else if (/\b(run\w*|ran|race|racing|sprint\w*)\b/i.test(text)) {
+      expression = "excited"; animation = "run";
+    } else if (/\b(danc\w*|groove)\b|నృత్యం/i.test(text)) {
       expression = "happy"; animation = "dance";
-    } else if (/\b(wav\w*|hello|hi|hey|greet\w*|welcome)\b|హాయ్|నమస్కారం/i.test(text)) {
+    } else if (/\b(wav\w*|greet\w*)\b/i.test(text)) {
       expression = "happy"; animation = "wave";
-    } else if (/\b(walk\w*|went|came|travel\w*|stroll\w*|met)\b|నడుచు|వెళ్లా/i.test(text)) {
+    } else if (/\b(walk\w*|stroll\w*|cross\w*|follow\w*)\b|నడుచు/i.test(text)) {
       expression = "happy"; animation = "walk";
+    } else if (/\b(sit|sits|sitting|sat)\b/i.test(text)) {
+      expression = "happy"; animation = "sit";
     } else if (/\b(thought|think\w*|wonder\w*|idea|plan\w*)\b|ఆలోచన|అనుకున్నా/i.test(text)) {
       expression = "thinking"; animation = "idle"; bubbleStyle = "thought";
-    } else if (/\b(sad|cried|cry|unhappy|sorry|worried)\b|బాధ|ఏడుపు/i.test(text)) {
-      expression = "sad"; animation = "talk";
+    } else if (/\b(sad|cried|cry|crying|unhappy|sorry|worried|scared|lost)\b|బాధ|ఏడుపు/i.test(text)) {
+      expression = "sad"; animation = "idle";
     } else if (/\b(angry|mad|furious|shout\w*|yell\w*)\b|కోపం/i.test(text)) {
       expression = "angry"; animation = "point";
     } else if (/\b(surpris\w*|shock\w*|wow|whoa|amazed)\b|ఆశ్చర్యం|వావ్/i.test(text)) {
@@ -2061,8 +2119,8 @@
         const sliceDur = Math.max(2.2, Number((totalDur / dialogueEntries.length).toFixed(1)));
         dialogueEntries.forEach((entry, qIdx) => {
           const chars = sceneCastList
-            ? layoutSpecificCast(sceneCastList, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive })
-            : layoutCast(currentCastCount, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive });
+            ? layoutSpecificCast(sceneCastList, { hasBikes, animation: "idle", expression: expr, sideView: hasBikes && !isHighFive })
+            : layoutCast(currentCastCount, { hasBikes, animation: "idle", expression: expr, sideView: hasBikes && !isHighFive });
 
           let speaker = null;
           const spKey = resolveSpeakerKey(entry.speakerName);
@@ -2073,9 +2131,11 @@
           if (!speaker) {
             speaker = chars[(globalDialogueSpeaker++) % chars.length];
           }
-          if (speaker && !hasBikes && !isHighFive && speaker.species !== "parrot") {
-            speaker.animation = "talk";
-          }
+          // Strictly follow each character's own action from the script (idle when listening, talk when speaking)
+          chars.forEach((c) => {
+            const isSp = speaker && c.id === speaker.id;
+            c.animation = detectCharacterAnimFromScript(c.name, c.species, fullText, isSp, hasBikes, isHighFive);
+          });
           const quoteText = entry.text;
           const hasTelugu = /[\u0C00-\u0C7F]/.test(quoteText);
           const isLastSlice = bIdx === sceneBlocks.length - 1 && qIdx === dialogueEntries.length - 1;
@@ -2097,8 +2157,11 @@
         });
       } else {
         const chars = sceneCastList
-          ? layoutSpecificCast(sceneCastList, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive })
-          : layoutCast(currentCastCount, { hasBikes, animation: anim, expression: expr, sideView: hasBikes && !isHighFive });
+          ? layoutSpecificCast(sceneCastList, { hasBikes, animation: "idle", expression: expr, sideView: hasBikes && !isHighFive })
+          : layoutCast(currentCastCount, { hasBikes, animation: "idle", expression: expr, sideView: hasBikes && !isHighFive });
+        chars.forEach((c) => {
+          c.animation = detectCharacterAnimFromScript(c.name, c.species, fullText, false, hasBikes, isHighFive);
+        });
         if (/\bsilly\b/i.test(fullText) && chars[0]) chars[0].expression = "wink";
         const isLastScene = bIdx === sceneBlocks.length - 1;
         generated.push({
@@ -2342,8 +2405,15 @@
     const hasDialogue = project.scenes.some((s) => s.dialogue && s.dialogue.trim());
     let tabAudioStream = null;
     let capturingVoices = false;
+    let hasServerTTS = false;
 
-    if (voiceoverToggle.checked && hasDialogue && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+    A.unlockAudio();
+    if (voiceoverToggle.checked && hasDialogue && typeof A.preloadExportTTS === "function") {
+      exportStatus.textContent = "Generating distinct character voices for video export...";
+      hasServerTTS = await A.preloadExportTTS(project.scenes, project.voiceLang || "en-US");
+    }
+
+    if (!hasServerTTS && voiceoverToggle.checked && hasDialogue && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
       exportStatus.textContent = "To include character voices in the video: choose 'This Tab' and enable 'Also share tab audio' in the browser prompt (or Cancel for music only).";
       try {
         const displayStream = await navigator.mediaDevices.getDisplayMedia({
@@ -2356,7 +2426,6 @@
           preferCurrentTab: true,
           selfBrowserSurface: "include",
         });
-        // Keep the displayStream alive until export finishes; we only add its audio track to MediaRecorder (video comes from HD canvas)
         if (displayStream.getAudioTracks().length > 0) {
           tabAudioStream = displayStream;
           capturingVoices = true;
@@ -2368,8 +2437,8 @@
       }
     }
 
-    exportStatus.textContent = capturingVoices
-      ? `Recording 1280x720 ${modeLabel} video with character voices & music...`
+    exportStatus.textContent = (hasServerTTS || capturingVoices)
+      ? `Recording 1280x720 ${modeLabel} HD video with character voices & music...`
       : `Recording 1280x720 ${modeLabel} animation frames and soundtrack...`;
 
     const totalDur = getTotalDuration();
@@ -2390,7 +2459,7 @@
     const tracks = [...videoStream.getVideoTracks()];
     if (capturingVoices && tabAudioStream && tabAudioStream.getAudioTracks().length) {
       tracks.push(...tabAudioStream.getAudioTracks());
-    } else if (audioStream && audioStream.getAudioTracks().length && (project.music || "upbeat") !== "none") {
+    } else if (audioStream && audioStream.getAudioTracks().length && (hasServerTTS || (project.music || "upbeat") !== "none" || project.scenes.some((s) => s.voiceClip))) {
       tracks.push(...audioStream.getAudioTracks());
     }
     const combined = new MediaStream(tracks);
@@ -2420,6 +2489,7 @@
 
     const startWall = performance.now();
     let lastScene = -1;
+    const voiceCues = [];
     await new Promise((resolve) => {
       function step(ts) {
         const elapsed = ((ts - startWall) / 1000) * speed;
@@ -2444,6 +2514,19 @@
           const sc = project.scenes[info.sceneIndex];
           if (sc && sc.voiceClip && voiceoverToggle.checked) {
             A.playVoiceClip(sc.voiceClip);
+          } else if (hasServerTTS && voiceoverToggle.checked && sc && sc.dialogue && sc.dialogue.trim()) {
+            const speakerIdx = sc.characters.findIndex((c) => c.id === sc.speakerId);
+            const speaker = speakerIdx >= 0 ? sc.characters[speakerIdx] : sc.characters[0];
+            const vIdx = (speaker && typeof speaker.voiceIndex === "number") ? speaker.voiceIndex : (speakerIdx >= 0 ? speakerIdx : 0);
+            const charPitch = (speaker && typeof speaker.voicePitch === "number")
+              ? speaker.voicePitch
+              : [1.26, 0.88, 1.38, 0.78][vIdx % 4];
+            voiceCues.push({
+              start: Math.max(0, Number(((ts - startWall) / 1000).toFixed(2))),
+              text: sc.dialogue.trim(),
+              voiceIndex: vIdx,
+              pitch: charPitch,
+            });
           } else if (capturingVoices) {
             if (sc && sc.dialogue && sc.dialogue.trim()) {
               const speakerIdx = sc.characters.findIndex((c) => c.id === sc.speakerId);
@@ -2494,12 +2577,22 @@
 
     // Always try FFmpeg /api/convert-mp4 FIRST (even if browser recorded native MP4),
     // because Chrome's MediaRecorder MP4 uses fragmented iso6 + yuvj420p + audio-first which fails in Windows/Android players!
-    exportStatus.textContent = "Finalizing universal H.264 MP4 video...";
+    exportStatus.textContent = "Mixing character voices & finalizing universal H.264 MP4 video...";
     exportProgressFill.style.width = "85%";
     try {
+      const reqHeaders = { "Content-Type": isNativeMp4 ? "video/mp4" : "video/webm" };
+      if (voiceCues.length) {
+        try {
+          const jsonStr = JSON.stringify(voiceCues);
+          const bytes = new TextEncoder().encode(jsonStr);
+          let bin = "";
+          bytes.forEach((b) => { bin += String.fromCharCode(b); });
+          reqHeaders["X-Scene-Audio"] = btoa(bin);
+        } catch (_) {}
+      }
       const resp = await fetch("/api/convert-mp4", {
         method: "POST",
-        headers: { "Content-Type": isNativeMp4 ? "video/mp4" : "video/webm" },
+        headers: reqHeaders,
         body: webmBlob,
       });
       if (!resp.ok) {
@@ -2601,7 +2694,7 @@
   const btnClearAll = document.getElementById("btnClearAll");
   if (btnClearAll) {
     btnClearAll.addEventListener("click", () => {
-      if (!confirm("Clear all scenes, characters, and story text to start fresh?")) return;
+      if (!confirm("Clear all scenes, characters, and story text to start blank?")) return;
       stopPlayback();
       const keepMode = project.renderMode || "3d";
       const keepLang = project.talkLang || "te-IN";
@@ -2609,30 +2702,20 @@
       const keepVoiceVol = typeof project.voiceVolume === "number" ? project.voiceVolume : 1.0;
       try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       project = {
-        title: "New Story",
+        title: "",
         renderMode: keepMode,
+        aspectRatio: "16:9",
+        speed: 1,
+        filter: "none",
+        weather: "none",
+        introTitle: "",
+        outroTitle: "",
         talkLang: keepLang,
         voiceURI: "",
         music: "upbeat",
         musicVolume: keepMusicVol,
         voiceVolume: keepVoiceVol,
-        scenes: [
-          {
-            id: uid("sc"),
-            title: "",
-            background: "park",
-            duration: 4,
-            transition: "fade",
-            camera: "orbit-right",
-            talkLang: keepLang,
-            speakerId: "",
-            dialogue: "",
-            bubbleStyle: "speech",
-            caption: "",
-            characters: [],
-            props: [],
-          },
-        ],
+        scenes: [],
       };
       activeSceneIdx = 0;
       playTime = 0;

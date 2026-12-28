@@ -892,11 +892,11 @@
     const flip = char.flip ? -1 : 1;
     const anim = char.animation || "idle";
 
-    // Procedural animation parameters
-    let bodyBounce = Math.sin(t * 3.2) * 3;
-    let headBob = Math.sin(t * 3.2 + 0.5) * 2;
-    let leftArmAngle = 0.25 + Math.sin(t * 2.5) * 0.06;
-    let rightArmAngle = -0.25 - Math.sin(t * 2.5) * 0.06;
+    // Procedural animation parameters (calm & grounded, feet planted on ground)
+    let bodyBounce = 0;
+    let headBob = Math.sin(t * 2.2) * 1.2;
+    let leftArmAngle = 0.22 + Math.sin(t * 2.0) * 0.04;
+    let rightArmAngle = -0.22 - Math.sin(t * 2.0) * 0.04;
     let leftLegAngle = 0;
     let rightLegAngle = 0;
     let jumpOffset = 0;
@@ -904,73 +904,73 @@
     let headTilt = 0;
 
     if (anim === "talk" || isSpeaking) {
-      leftArmAngle = 0.55 + Math.sin(t * 7) * 0.25;
-      rightArmAngle = -0.65 + Math.cos(t * 6.5) * 0.28;
-      headBob = Math.sin(t * 8) * 3;
+      leftArmAngle = 0.42 + Math.sin(t * 4.5) * 0.15;
+      rightArmAngle = -0.48 + Math.cos(t * 4.2) * 0.16;
+      headBob = Math.sin(t * 5) * 1.6;
     }
     if (anim === "wave") {
-      rightArmAngle = -2.45 + Math.sin(t * 10) * 0.35;
-      leftArmAngle = 0.3;
-      bodyBounce = Math.sin(t * 5) * 3;
+      rightArmAngle = -2.35 + Math.sin(t * 6.5) * 0.25;
+      leftArmAngle = 0.25;
+      bodyBounce = 0;
     } else if (anim === "walk") {
-      const cyc = t * 8;
-      leftLegAngle = Math.sin(cyc) * 0.45;
-      rightLegAngle = -Math.sin(cyc) * 0.45;
-      leftArmAngle = -Math.sin(cyc) * 0.5;
-      rightArmAngle = Math.sin(cyc) * 0.5;
-      bodyBounce = Math.abs(Math.sin(cyc)) * -8;
+      const cyc = t * 5.2;
+      leftLegAngle = Math.sin(cyc) * 0.35;
+      rightLegAngle = -Math.sin(cyc) * 0.35;
+      leftArmAngle = -Math.sin(cyc) * 0.32;
+      rightArmAngle = Math.sin(cyc) * 0.32;
+      bodyBounce = 0;
     } else if (anim === "jump") {
-      const cyc = Math.abs(Math.sin(t * 5.2));
-      jumpOffset = -cyc * 64;
-      leftArmAngle = 0.8 + cyc * 1.4;
-      rightArmAngle = -0.8 - cyc * 1.4;
-      leftLegAngle = cyc * 0.28;
-      rightLegAngle = -cyc * 0.28;
+      const cyc = Math.abs(Math.sin(t * 4.5));
+      jumpOffset = -cyc * 42;
+      leftArmAngle = 0.7 + cyc * 1.1;
+      rightArmAngle = -0.7 - cyc * 1.1;
+      leftLegAngle = cyc * 0.2;
+      rightLegAngle = -cyc * 0.2;
     } else if (anim === "dance") {
-      const cyc = t * 7.5;
-      lean = Math.sin(cyc) * 0.14;
-      bodyBounce = Math.abs(Math.sin(cyc)) * -10;
-      leftArmAngle = 1.1 + Math.sin(cyc) * 0.8;
-      rightArmAngle = -1.1 + Math.sin(cyc) * 0.8;
-      leftLegAngle = Math.sin(cyc) * 0.25;
-      rightLegAngle = -Math.sin(cyc) * 0.25;
+      const cyc = t * 5.0;
+      lean = Math.sin(cyc) * 0.1;
+      bodyBounce = 0;
+      leftArmAngle = 0.95 + Math.sin(cyc) * 0.55;
+      rightArmAngle = -0.95 + Math.sin(cyc) * 0.55;
+      leftLegAngle = Math.sin(cyc) * 0.15;
+      rightLegAngle = -Math.sin(cyc) * 0.15;
     } else if (anim === "point") {
       rightArmAngle = -1.55;
-      leftArmAngle = 0.35;
+      leftArmAngle = 0.3;
     } else if (anim === "celebrate") {
-      const cyc = Math.abs(Math.sin(t * 6));
-      jumpOffset = -cyc * 28;
-      leftArmAngle = 2.4 + Math.sin(t * 10) * 0.2;
-      rightArmAngle = -2.4 - Math.sin(t * 10) * 0.2;
+      jumpOffset = 0;
+      bodyBounce = 0;
+      leftArmAngle = 2.35 + Math.sin(t * 6) * 0.15;
+      rightArmAngle = -2.35 - Math.sin(t * 6) * 0.15;
     } else if (anim === "cycle") {
-      const cyc = t * 9;
-      bodyBounce = Math.abs(Math.sin(cyc)) * -5;
+      const cyc = t * 7.5;
+      bodyBounce = 0;
       jumpOffset = -22;
-      leftLegAngle = Math.sin(cyc) * 0.65;
-      rightLegAngle = -Math.sin(cyc) * 0.65;
+      leftLegAngle = Math.sin(cyc) * 0.6;
+      rightLegAngle = -Math.sin(cyc) * 0.6;
       leftArmAngle = -0.75;
       rightArmAngle = -0.95;
     } else if (anim === "highfive") {
-      const cyc = t * 7;
-      bodyBounce = Math.abs(Math.sin(cyc)) * -6;
-      jumpOffset = char.hasBicycle ? -22 : -8;
-      leftLegAngle = char.hasBicycle ? Math.sin(cyc) * 0.55 : 0;
-      rightLegAngle = char.hasBicycle ? -Math.sin(cyc) * 0.55 : 0;
+      const cyc = t * 6.5;
+      bodyBounce = 0;
+      jumpOffset = char.hasBicycle ? -22 : 0;
+      leftLegAngle = char.hasBicycle ? Math.sin(cyc) * 0.5 : 0;
+      rightLegAngle = char.hasBicycle ? -Math.sin(cyc) * 0.5 : 0;
       leftArmAngle = char.hasBicycle ? -0.7 : 0.25;
-      rightArmAngle = -2.5 + Math.sin(t * 8) * 0.22;
+      rightArmAngle = -2.45 + Math.sin(t * 6) * 0.18;
     } else if (anim === "laugh") {
-      bodyBounce = Math.abs(Math.sin(t * 11)) * -8;
-      headTilt = Math.sin(t * 11) * 0.14 - 0.08;
-      leftArmAngle = -0.5 + Math.sin(t * 11) * 0.25;
-      rightArmAngle = 0.5 - Math.sin(t * 11) * 0.25;
+      bodyBounce = 0;
+      headTilt = Math.sin(t * 7) * 0.08;
+      leftArmAngle = -0.4 + Math.sin(t * 7) * 0.15;
+      rightArmAngle = 0.4 - Math.sin(t * 7) * 0.15;
     } else if (anim === "run") {
-      const cyc = t * 14;
-      bodyBounce = Math.abs(Math.sin(cyc)) * -12;
-      headTilt = 0.12;
-      leftLegAngle = Math.sin(cyc) * 0.85;
-      rightLegAngle = -Math.sin(cyc) * 0.85;
-      leftArmAngle = -Math.sin(cyc) * 0.9;
-      rightArmAngle = Math.sin(cyc) * 0.9;
+      const cyc = t * 9.5;
+      bodyBounce = 0;
+      headTilt = 0.08;
+      leftLegAngle = Math.sin(cyc) * 0.65;
+      rightLegAngle = -Math.sin(cyc) * 0.65;
+      leftArmAngle = -Math.sin(cyc) * 0.65;
+      rightArmAngle = Math.sin(cyc) * 0.65;
     } else if (anim === "sit") {
       jumpOffset = 36;
       leftLegAngle = -0.85;

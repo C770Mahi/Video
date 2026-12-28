@@ -28,7 +28,7 @@
   function setMusicVolume(v) {
     musicVolume = Math.max(0, Math.min(1, Number(v)));
     if (masterGain && audioCtx) {
-      masterGain.gain.setTargetAtTime(musicVolume * 0.5, audioCtx.currentTime, 0.02);
+      masterGain.gain.setTargetAtTime(musicVolume * 0.65, audioCtx.currentTime, 0.02);
     }
   }
 
@@ -308,6 +308,87 @@
     } catch (_) {}
   }
 
+  const ttsBufferCache = new Map();
+  let serverTtsAvailable = null;
+
+  function ttsCacheKey(text, voiceIndex, pitch) {
+    return `${voiceIndex}|${Number(pitch || 1).toFixed(2)}|${text}`;
+  }
+
+  async function fetchServerTTSBuffer(text, voiceIndex, pitch, lang) {
+    const clean = (text || "").trim();
+    if (!clean) return null;
+    const key = ttsCacheKey(clean, voiceIndex, pitch);
+    if (ttsBufferCache.has(key)) return ttsBufferCache.get(key);
+    const ctx = ensureContext();
+    if (!ctx) return null;
+    try {
+      const resp = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean, voiceIndex: Number(voiceIndex) || 0, pitch: Number(pitch) || 1.0, lang: lang || "en-US" }),
+      });
+      if (!resp.ok) return null;
+      const arr = await resp.arrayBuffer();
+      if (!arr || arr.byteLength < 64) return null;
+      const audioBuf = await ctx.decodeAudioData(arr);
+      ttsBufferCache.set(key, audioBuf);
+      serverTtsAvailable = true;
+      return audioBuf;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function preloadExportTTS(scenes, defaultLang) {
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    if (ctx.state === "suspended") {
+      try { await ctx.resume(); } catch (_) {}
+    }
+    const items = [];
+    (scenes || []).forEach((sc) => {
+      if (!sc || !sc.dialogue || !sc.dialogue.trim() || sc.voiceClip) return;
+      const idx = (sc.characters || []).findIndex((c) => c.id === sc.speakerId);
+      const sp = idx >= 0 ? sc.characters[idx] : (sc.characters || [])[0];
+      const vIdx = sp && typeof sp.voiceIndex === "number" ? sp.voiceIndex : (idx >= 0 ? idx : 0);
+      const pitch = sp && typeof sp.voicePitch === "number" ? sp.voicePitch : [1.26, 0.88, 1.38, 0.78][vIdx % 4];
+      items.push({ text: sc.dialogue.trim(), vIdx, pitch, lang: sc.voiceLang || defaultLang || "en-US" });
+    });
+    if (!items.length) return false;
+    const first = await fetchServerTTSBuffer(items[0].text, items[0].vIdx, items[0].pitch, items[0].lang);
+    if (!first) {
+      serverTtsAvailable = false;
+      return false;
+    }
+    await Promise.all(items.slice(1).map((it) => fetchServerTTSBuffer(it.text, it.vIdx, it.pitch, it.lang)));
+    return true;
+  }
+
+  function playServerTTS(text, voiceIndex, pitch, lang) {
+    const clean = (text || "").trim();
+    if (!clean) return;
+    stopVoiceClip();
+    const ctx = ensureContext();
+    if (!ctx || !voiceGain) return;
+    const key = ttsCacheKey(clean, voiceIndex, pitch);
+    const playBuf = (audioBuf) => {
+      if (!audioBuf) return;
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = audioBuf;
+        src.connect(voiceGain);
+        src.start(0);
+        activeVoiceSource = src;
+      } catch (_) {}
+    };
+    if (ttsBufferCache.has(key)) {
+      playBuf(ttsBufferCache.get(key));
+    } else {
+      fetchServerTTSBuffer(clean, voiceIndex, pitch, lang).then(playBuf);
+    }
+  }
+
   function stopSpeech() {
     stopVoiceClip();
     try {
@@ -341,6 +422,8 @@
     speakDialogue,
     playVoiceClip,
     stopVoiceClip,
+    preloadExportTTS,
+    playServerTTS,
     stopSpeech,
     prepareExportAudio,
     getExportAudioStream,
