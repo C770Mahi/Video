@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cartoon Studio — 3D &amp; 2D Cartoon Video Maker</title>
+  <link rel="stylesheet" href="./styles.css?v=6" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP TOOLBAR -->
+    <header class="topbar">
+      <div class="brand">
+        <span id="brandBadge" class="brand-badge">3D TOON</span>
+        <span>Cartoon Studio</span>
+        <input id="projectTitle" class="project-title-input" type="text" value="The Big Idea!" aria-label="Project title" />
+      </div>
+      <div class="topbar-actions">
+        <div class="mode-toggle" role="group" aria-label="Render mode">
+          <button id="btnMode3D" class="mode-btn active" type="button">3D</button>
+          <button id="btnMode2D" class="mode-btn" type="button">2D</button>
+        </div>
+        <div class="mode-toggle" role="group" aria-label="Talking language">
+          <button id="btnTalkTe" class="mode-btn active" type="button">తెలుగు</button>
+          <button id="btnTalkEn" class="mode-btn" type="button">English</button>
+        </div>
+        <button id="btnScriptModal" class="btn btn-accent">Story to Cartoon</button>
+        <button id="btnTemplates" class="btn">Templates</button>
+        <button id="btnSaveJson" class="btn">Save JSON</button>
+        <button id="btnLoadJson" class="btn">Load JSON</button>
+        <input id="jsonFileInput" type="file" accept="application/json" hidden />
+        <button id="btnExportWebm" class="btn">Download WebM</button>
+        <button id="btnExportMp4" class="btn btn-primary">Download MP4</button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT SIDEBAR: ASSETS & ADD -->
+      <aside class="sidebar">
+        <div class="section-title">3D Background</div>
+        <div id="bgGrid" class="chip-grid"></div>
+
+        <div class="section-title">Add 3D Character</div>
+        <div class="chip-grid">
+          <button class="asset-chip" data-add-char="maya">+ Maya</button>
+          <button class="asset-chip" data-add-char="leo">+ Leo</button>
+          <button class="asset-chip" data-add-char="zara">+ Zara</button>
+          <button class="asset-chip" data-add-char="max">+ Max (Hero)</button>
+        </div>
+
+        <div class="section-title">Add 3D Prop</div>
+        <div id="propGrid" class="chip-grid"></div>
+
+        <div class="section-title">Talking Voice &amp; Music</div>
+        <div class="field">
+          <label for="talkLangSelect">Talking Language</label>
+          <select id="talkLangSelect">
+            <option value="te-IN">Telugu (తెలుగు)</option>
+            <option value="en-US">English</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="voiceSelect">Voice</label>
+          <select id="voiceSelect">
+            <option value="">Auto (Best Available)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;">
+          <label class="checkbox-inline">
+            <input id="voiceoverToggle" type="checkbox" checked />
+            <span>Talking Voice On</span>
+          </label>
+          <button id="btnTestVoice" class="btn btn-sm btn-accent">Test Voice</button>
+        </div>
+        <div class="field">
+          <label for="voiceVolSlider">Voice Volume (<span id="voiceVolVal">100%</span>)</label>
+          <input id="voiceVolSlider" type="range" min="0" max="100" step="5" value="100" />
+        </div>
+        <div class="field">
+          <label for="musicSelect">Background Music</label>
+          <select id="musicSelect">
+            <option value="upbeat">Upbeat Cartoon</option>
+            <option value="playful">Playful Bounce</option>
+            <option value="chill">Chill Lo-Fi</option>
+            <option value="dramatic">Dramatic Twist</option>
+            <option value="none">No Music</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="musicVolSlider">Music Volume (<span id="musicVolVal">50%</span>)</label>
+          <input id="musicVolSlider" type="range" min="0" max="100" step="5" value="50" />
+        </div>
+      </aside>
+
+      <!-- CENTER: LIVE 16:9 HD 3D STAGE -->
+      <section class="stage-wrap">
+        <div class="canvas-frame">
+          <canvas id="stageCanvas" width="1280" height="720"></canvas>
+          <div class="stage-hint">Click &amp; drag 3D characters or props on stage</div>
+        </div>
+        <div class="transport">
+          <button id="btnPlayPause" class="btn btn-primary">Play</button>
+          <button id="btnStop" class="btn">Stop</button>
+          <input id="playheadScrubber" class="scrubber" type="range" min="0" max="16" step="0.05" value="0" />
+          <span id="timeReadout" class="time-readout">0.0s / 16.0s</span>
+          <button id="btnMute" class="btn btn-sm" type="button" title="Mute / Unmute">Vol</button>
+          <input id="quickVolSlider" type="range" min="0" max="100" step="5" value="100" style="width:68px;accent-color:var(--accent);" title="Master Volume" />
+          <label id="orbitWrap" style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);white-space:nowrap;">
+            <span>3D Angle</span>
+            <input id="orbitSlider" type="range" min="-55" max="55" step="1" value="0" style="width:76px;accent-color:var(--accent-2);" title="3D Camera Orbit Angle" />
+          </label>
+          <button id="btnQuickDownload" class="btn btn-primary btn-sm" type="button">Download Video</button>
+        </div>
+      </section>
+
+      <!-- RIGHT INSPECTOR -->
+      <aside class="inspector">
+        <div class="section-title">Scene Settings</div>
+        <div class="field">
+          <label for="sceneTitle">Scene Title Banner</label>
+          <input id="sceneTitle" type="text" placeholder="Optional title at top..." />
+        </div>
+        <div class="field">
+          <label for="sceneDialogue">Character Talking Dialogue (Telugu / English)</label>
+          <textarea id="sceneDialogue" placeholder="Type dialogue in Telugu or English..."></textarea>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="sceneSpeaker">Speaker</label>
+            <select id="sceneSpeaker"></select>
+          </div>
+          <div class="field">
+            <label for="sceneTalkLang">Scene Talk Lang</label>
+            <select id="sceneTalkLang">
+              <option value="">Default</option>
+              <option value="te-IN">Telugu</option>
+              <option value="en-US">English</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="sceneBubbleStyle">Bubble Style</label>
+            <select id="sceneBubbleStyle">
+              <option value="speech">Speech</option>
+              <option value="thought">Thought</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sceneDuration">Duration (sec)</label>
+            <input id="sceneDuration" type="number" min="1" max="20" step="0.5" value="4" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="sceneCaption">Subtitle / Lower Caption</label>
+          <input id="sceneCaption" type="text" placeholder="Optional bottom caption..." />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="sceneTransition">Transition In</label>
+            <select id="sceneTransition"></select>
+          </div>
+          <div class="field">
+            <label for="sceneCamera">3D Camera Motion</label>
+            <select id="sceneCamera"></select>
+          </div>
+        </div>
+
+        <div class="section-title">Objects in Scene</div>
+        <div id="sceneObjectsList" class="item-list"></div>
+
+        <!-- SELECTED CHARACTER / PROP INSPECTOR -->
+        <div id="selectedInspector"></div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM TIMELINE -->
+    <footer class="timeline-bar">
+      <div class="timeline-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="section-title" style="margin:0;">Scenes Timeline</span>
+          <span id="sceneCountBadge" style="color:var(--muted);font-size:11px;"></span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="btnAddScene" class="btn btn-sm btn-accent">+ Add Scene</button>
+          <button id="btnDupScene" class="btn btn-sm">Duplicate</button>
+          <button id="btnMoveLeft" class="btn btn-sm">&lt; Move</button>
+          <button id="btnMoveRight" class="btn btn-sm">Move &gt;</button>
+          <button id="btnDelScene" class="btn btn-sm btn-danger">Delete</button>
+        </div>
+      </div>
+      <div id="timelineStrip" class="timeline-strip"></div>
+    </footer>
+  </div>
+
+  <!-- STORY-TO-CARTOON MODAL -->
+  <div id="scriptModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Story to Cartoon (Auto Characters &amp; Scenes)</h2>
+      <p>
+        Write any plain <strong>Telugu</strong> or <strong>English</strong> story (or dialogue lines).
+        Characters, outfits (king, hero, teacher, friends), 3D/2D backgrounds, props, emotions, and talking voice are created automatically!
+      </p>
+      <div class="field-row" style="align-items:end;margin-bottom:8px;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="storyLangSelect">Talking Language for Story</label>
+          <select id="storyLangSelect">
+            <option value="auto">Auto (Telugu + English)</option>
+            <option value="te-IN">Telugu (తెలుగు)</option>
+            <option value="en-US">English</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btnSampleTe" class="btn btn-sm" type="button">Telugu Sample</button>
+          <button id="btnSampleEn" class="btn btn-sm" type="button">English Sample</button>
+        </div>
+      </div>
+      <div class="field">
+        <textarea id="scriptInput" style="min-height:190px;font-family:inherit;">One sunny day in the park, Ravi met his friend Priya.
+Ravi was excited and waved: "హాయ్ ప్రియ! మనం రాకెట్‌లో అంతరిక్షానికి వెళ్దామా?"
+Priya smiled and thought: "Wow, what a bright idea! Let's build a rocket!"
+Later in space, King Max celebrated with a golden trophy: "విజయం మనదే! Welcome to space!"</textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCloseScript" class="btn">Cancel</button>
+        <button id="btnGenerateScript" class="btn btn-primary">Auto-Generate Cartoon</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPLATES MODAL -->
+  <div id="templatesModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>3D Cartoon Templates</h2>
+      <p>Pick a Telugu or English talking 3D cartoon template and customize it.</p>
+      <div id="templateGrid" class="template-grid"></div>
+      <div class="modal-actions">
+        <button id="btnCloseTemplates" class="btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT PROGRESS MODAL -->
+  <div id="exportModal" class="modal-backdrop">
+    <div class="modal">
+      <h2 id="exportTitle">Rendering 3D Cartoon Video...</h2>
+      <p id="exportStatus">Recording HD 1280x720 3D animation frames and audio...</p>
+      <div class="progress-track">
+        <div id="exportProgressFill" class="progress-fill"></div>
+      </div>
+      <div class="modal-actions">
+        <a id="exportDownloadLink" class="btn btn-primary" style="display:none;text-decoration:none;" download="cartoon-video.mp4">Save Video File</a>
+        <button id="btnCancelExport" class="btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./renderer.js?v=7"></script>
+  <script src="./renderer3d.js?v=7"></script>
+  <script src="./audio.js?v=11"></script>
+  <script src="./app.js?v=12"></script>
+</body>
+</html>
